@@ -7,6 +7,10 @@
     <aside class="accesso-lato" aria-hidden="true">
         <div class="righe"></div>
         <div class="margine"></div>
+        <svg class="lato-logo" viewBox="0 0 32 32">
+            <path class="ml-l" pathLength="1" d="M11.2 7.6C11.4 12.4 10.9 16.8 10.9 20.6C10.9 22.9 12.1 23.9 14.2 23.6C17 23.2 19.9 22.7 23.6 21.6"/>
+            <path class="ml-scintilla" d="M22.4 5.6C22.8 8.3 23.6 9.1 26.3 9.5C23.6 9.9 22.8 10.7 22.4 13.4C22 10.7 21.2 9.9 18.5 9.5C21.2 9.1 22 8.3 22.4 5.6Z"/>
+        </svg>
         <div class="voti-volanti">
             {% for voto, alto, sinistra, misura, rosso in [
                 ("8", 14, 62, 64, false), ("7½", 30, 22, 44, false), ("9", 9, 30, 36, false),
@@ -16,7 +20,7 @@
             {% endfor %}
         </div>
         <h2 class="entra" style="--r: 3">{% block lato_titolo %}Il registro della classe, finalmente in ordine.{% endblock %}</h2>
-        <p class="entra" style="--r: 4">{% block lato_testo %}Studenti e medie in un unico posto, sempre aggiornati.{% endblock %}</p>
+        <p class="entra" style="--r: 4">{% block lato_testo %}Studenti, medie e foto in un unico posto. I gestori aggiornano i dati, gli altri li consultano.{% endblock %}</p>
     </aside>
 
     <div class="accesso-form">

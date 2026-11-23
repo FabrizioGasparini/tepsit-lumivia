@@ -2,12 +2,12 @@
 {% from "_icone.html" import icona %}
 {% block titolo %}Crea un account · Lumivia{% endblock %}
 
-{% block lato_titolo %}Un account e sei dentro.{% endblock %}
-{% block lato_testo %}Con un account puoi consultare gli studenti. Le modifiche restano ai gestori.{% endblock %}
+{% block lato_titolo %}Un account, due minuti, un'email da confermare.{% endblock %}
+{% block lato_testo %}Dopo la registrazione ti arriva un link: aprilo e potrai consultare gli studenti. Le modifiche restano ai gestori.{% endblock %}
 
 {% block modulo %}
     <h1 class="entra">Crea un account</h1>
-    <p class="sotto entra" style="--r: 1">Scegli username e password.</p>
+    <p class="sotto entra" style="--r: 1">Ti invieremo un'email per attivarlo.</p>
 
     {% if errori %}
     <div class="avviso avviso-errore" role="alert">
@@ -25,6 +25,11 @@
             <p class="aiuto">Da 3 a 30 caratteri: lettere, numeri, punto, trattino o underscore.</p>
         </div>
 
+        <div class="campo">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" value="{{ email }}"
+                   autocomplete="email" required maxlength="100" placeholder="nome@esempio.it">
+        </div>
 
         <div class="campo">
             <label for="password">Password</label>

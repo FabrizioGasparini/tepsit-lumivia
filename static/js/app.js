@@ -63,6 +63,15 @@
         document.fonts && document.fonts.ready.then(() => vaiA(attiva, true));
     }
 
+    // logo: si disegna solo alla prima pagina aperta nella sessione
+    const marchio = $(".marchio");
+    try {
+        if (marchio && !sessionStorage.getItem("logoVisto")) {
+            marchio.classList.add("disegna");
+            sessionStorage.setItem("logoVisto", "1");
+        }
+    } catch (_) { /* sessionStorage non disponibile: niente animazione */ }
+
     // menu mobile
     const menuBtn = $(".menu-mobile-btn");
     const navWrap = $(".nav-wrap");

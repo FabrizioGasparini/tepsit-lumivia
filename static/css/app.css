@@ -1434,3 +1434,39 @@ fieldset.segmenti { border: 0; padding: 0; margin: 0 0 22px; }
 }
 .form-piede:only-child, form > .form-piede { margin-top: 0; }
 @media (max-width: 480px) { .segmenti-gruppo label span svg { display: none; } }
+
+/* --------------------------------------------------------------------------
+   20. Logo
+   La L è un tratto di penna (il registro), la scintilla è la luce (lumen).
+   -------------------------------------------------------------------------- */
+.marchio-logo { width: 30px; height: 30px; flex-shrink: 0; overflow: visible; transition: transform 0.5s var(--molla); }
+.marchio-logo .ml-fondo { fill: var(--blu); transition: fill 0.4s; }
+.ml-l { fill: none; stroke: #fff; stroke-width: 3.1; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ml-scintilla { fill: #FFD45C; transform-box: fill-box; transform-origin: center; }
+.marchio:hover .marchio-logo { transform: rotate(-6deg) scale(1.06); }
+.marchio:hover .ml-scintilla { animation: ml-brilla 0.8s var(--molla); }
+
+/* prima apertura del sito nella sessione: la L si disegna e la scintilla si accende */
+.marchio.disegna .ml-l { animation: ml-traccia 0.9s 0.15s var(--esci) both; }
+.marchio.disegna .ml-scintilla { animation: ml-accendi 0.7s 0.85s var(--molla) both; }
+
+@keyframes ml-traccia { from { stroke-dashoffset: 1; } }
+@keyframes ml-accendi { from { transform: scale(0) rotate(-120deg); opacity: 0; } }
+@keyframes ml-brilla { 50% { transform: scale(1.35) rotate(90deg); } }
+
+/* versione grande nel pannello blu delle pagine di accesso */
+.lato-logo {
+    position: absolute; z-index: -1;
+    right: 44px; bottom: 48px;
+    width: min(30%, 200px);
+    overflow: visible;
+    opacity: 0.95;
+}
+.lato-logo .ml-l { stroke-width: 2.4; animation: ml-traccia 1.4s 0.5s var(--esci) both; }
+.lato-logo .ml-scintilla { animation: ml-accendi 0.8s 1.6s var(--molla) both, ml-pulsa 3.2s 2.6s ease-in-out infinite; }
+@keyframes ml-pulsa { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.18) rotate(45deg); } }
+@media (max-width: 900px) {
+    .lato-logo { width: 64px; top: 22px; right: 22px; bottom: auto; }
+    .voti-volanti { display: none; }   /* nel pannello stretto coprivano il titolo */
+    .accesso-lato h2 { max-width: calc(100% - 80px); }
+}

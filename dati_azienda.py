@@ -3,11 +3,11 @@
 dati_azienda = {
     "nome": "Lumivia S.r.l.",
     "slogan": "Software gestionale su misura per scuole, associazioni e PMI",
-    "fondazione": 2014,
-    "sede_legale": "Via dell'Esempio 12, 42015 Correggio (RE)",
+    "fondazione": 2008,
+    "sede_legale": "Via Prati 2, 42015 Correggio (RE)",
     "partita_iva": "IT00000000000",
     "presentazione": [
-        "Lumivia nasce nel 2014 da un gruppo di quattro sviluppatori emiliani con un'idea semplice: "
+        "Lumivia nasce nel 2008 da un gruppo di quattro sviluppatori emiliani con un'idea semplice: "
         "il software gestionale non deve essere complicato. Da allora progettiamo piattaforme web e "
         "mobile per chi ha bisogno di organizzare richieste, iscrizioni, documenti e pagamenti senza "
         "perdere tempo in procedure inutili.",
@@ -35,12 +35,12 @@ dati_azienda = {
         {"titolo": "Vicinanza", "testo": "Supporto in italiano da persone vere, con tempi di risposta garantiti."},
     ],
     "storia": [
-        {"anno": 2014, "evento": "Fondazione a Correggio in un garage di 30 m² con 4 soci fondatori."},
-        {"anno": 2016, "evento": "Primo gestionale per segreterie scolastiche, adottato da 12 istituti emiliani."},
-        {"anno": 2018, "evento": "Apertura della seconda sede a Bologna e superamento dei 100 clienti."},
-        {"anno": 2020, "evento": "Lancio della piattaforma per moduli e richieste online durante la didattica a distanza."},
-        {"anno": 2022, "evento": "Certificazione ISO 27001 e apertura dell'ufficio di Milano."},
-        {"anno": 2024, "evento": "Nuova app mobile per famiglie e studenti, 50.000 download nel primo anno."},
+        {"anno": 2008, "evento": "Fondazione a Correggio in un garage di 30 m² con 4 soci fondatori."},
+        {"anno": 2012, "evento": "Primo gestionale per segreterie scolastiche, adottato da 12 istituti emiliani."},
+        {"anno": 2016, "evento": "Apertura della seconda sede a Bologna e superamento dei 100 clienti."},
+        {"anno": 2018, "evento": "Lancio della piattaforma per moduli e richieste online durante la didattica a distanza."},
+        {"anno": 2020, "evento": "Certificazione ISO 27001 e apertura dell'ufficio di Milano."},
+        {"anno": 2023, "evento": "Nuova app mobile per famiglie e studenti, 50.000 download nel primo anno."},
         {"anno": 2026, "evento": "Introduzione di dashboard analitiche e ricerca avanzata su tutti i prodotti."},
     ],
     "servizi": [

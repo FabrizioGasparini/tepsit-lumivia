@@ -14,11 +14,11 @@
     <section class="ruoli entra" style="--r: 1" aria-label="Ruoli">
         <div class="ruolo">
             <span class="ruolo-segno blu">{{ icona("scudo") }}</span>
-            <div><strong>Gestore</strong><p>Gestisce gli utenti e i loro ruoli.</p></div>
+            <div><strong>Gestore</strong><p>Aggiunge, modifica ed elimina studenti e foto, gestisce gli utenti e vede l'area gestori.</p></div>
         </div>
         <div class="ruolo">
             <span class="ruolo-segno">{{ icona("occhio") }}</span>
-            <div><strong>Utente base</strong><p>Consulta gli studenti e le loro schede.</p></div>
+            <div><strong>Utente base</strong><p>Consulta studenti e schede ed esporta i dati in CSV.</p></div>
         </div>
     </section>
 
@@ -32,6 +32,7 @@
                     <tr>
                         <th>Utente</th>
                         <th>Ruolo</th>
+                        <th>Stato</th>
                         <th class="nascondi-mobile">Registrato</th>
                         <th class="destra"><span class="sr">Azioni</span></th>
                     </tr>
@@ -45,6 +46,7 @@
                                 <span class="avatar">{{ u.username[:1]|upper }}</span>
                                 <span>
                                     <strong>{{ u.username }}{% if sono_io %} <span class="tenue" style="font-weight: 400">(tu)</span>{% endif %}</strong>
+                                    <small>{{ u.email or "nessuna email" }}</small>
                                 </span>
                             </div>
                         </td>
@@ -61,10 +63,19 @@
                             </form>
                             {% endif %}
                         </td>
+                        <td>
+                            {% if u.attivo %}<span class="badge badge-verde"><span class="punto"></span> Attivo</span>
+                            {% else %}<span class="badge badge-ambra"><span class="punto pulsa"></span> Da confermare</span>{% endif %}
+                        </td>
                         <td class="nascondi-mobile num tenue">{{ u.creato|data_it }}</td>
                         <td class="destra">
                             {% if not sono_io %}
                             <div class="azioni" style="justify-content: flex-end">
+                                {% if not u.attivo %}
+                                <form method="POST" action="{{ url_for('attiva_utente', id_utente=u.id) }}">
+                                    <button class="btn btn-piccolo" type="submit" title="Attiva senza conferma email">{{ icona("spunta") }} Attiva</button>
+                                </form>
+                                {% endif %}
                                 <form method="POST" action="{{ url_for('elimina_utente', id_utente=u.id) }}"
                                       data-conferma="L'account di {{ u.username }} verrà eliminato e le sue sessioni chiuse subito."
                                       data-conferma-titolo="Eliminare l'account?" data-conferma-azione="Elimina">
