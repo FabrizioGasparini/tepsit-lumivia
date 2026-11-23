@@ -42,7 +42,7 @@ Gli utenti si registrano e attivano l'account tramite **email di conferma**; i *
 
 ```bash
 pip install -r requirements.txt
-python app2.py
+python app.py
 ```
 
 Poi apri <http://localhost:5001>. Al primo avvio vengono chieste la password del database e i dati del primo gestore.
@@ -54,7 +54,7 @@ Le istruzioni complete, compresa la configurazione dell'email, sono in **[docs/1
 ## Architettura
 
 ```
- Browser ──HTTP──▶  app2.py  (Flask: rotte, permessi, validazione)
+ Browser ──HTTP──▶  app.py  (Flask: rotte, permessi, validazione)
                       │   │
                       │   └──▶ mail_tool.py ──SMTP──▶ server di posta
                       ▼
@@ -67,7 +67,7 @@ Le istruzioni complete, compresa la configurazione dell'email, sono in **[docs/1
 
 | File | Ruolo |
 |---|---|
-| `app2.py` | Applicazione Flask: rotte, login e ruoli, registrazione, validazione dei dati, upload delle foto |
+| `app.py` | Applicazione Flask: rotte, login e ruoli, registrazione, validazione dei dati, upload delle foto |
 | `DB_tool.py` | Tutte le funzioni di accesso al database |
 | `mail_tool.py` | Invio delle email (SMTP oppure modalità sviluppo) |
 | `dati_azienda.py` | Contenuti della pagina `/azienda` |
