@@ -8,7 +8,7 @@
     <header class="testata">
         <div class="entra">
             <h1>Area gestori</h1>
-            <p>Account da attivare e tutto quello che è successo nell'applicazione.</p>
+            <p>Account da attivare, materie e tutto quello che è successo nell'applicazione.</p>
         </div>
         <span class="badge entra" style="--r: 1">{{ icona("busta") }} Email: {{ smtp }}</span>
     </header>
@@ -56,7 +56,7 @@
             {% if attivita %}
             <ol class="registro">
                 {% for a in attivita %}
-                {% set tono = 'rosso' if 'elimina' in a.azione else ('verde' if a.azione in ('nuovo studente', 'conferma email', 'attivazione manuale') else ('blu' if a.azione in ('modifica studente', 'cambio ruolo') else '')) %}
+                {% set tono = 'rosso' if 'elimina' in a.azione else ('verde' if a.azione in ('nuovo studente', 'conferma email', 'attivazione manuale', 'nuovo voto', 'nuova materia') else ('blu' if a.azione in ('modifica studente', 'cambio ruolo') else '')) %}
                 <li class="riga" style="--i: {{ loop.index0 }}">
                     <span class="registro-punto {{ tono }}"></span>
                     <div>
@@ -72,5 +72,33 @@
             {% endif %}
         </section>
     </div>
+
+    {# materie: usate per i voti degli studenti #}
+    <section class="pannello materie-pannello entra" style="--r: 4" id="materie">
+        <div class="risultati-testa">
+            <h2>Materie</h2>
+            <span class="tenue">{{ materie|length }} materie</span>
+        </div>
+        <ul class="materie-elenco">
+            {% for m in materie %}
+            <li class="riga" style="--i: {{ loop.index0 }}">
+                <strong>{{ m.nome }}</strong>
+                <small class="tenue">{{ m.n_voti }} {{ "voto" if m.n_voti == 1 else "voti" }}</small>
+                <form method="POST" action="{{ url_for('elimina_materia', id_materia=m.id) }}"
+                      data-conferma="{{ m.nome }}{% if m.n_voti %} e i suoi {{ m.n_voti }} voti{% endif %} verranno eliminati, e le medie degli studenti ricalcolate."
+                      data-conferma-titolo="Eliminare la materia?" data-conferma-azione="Elimina">
+                    <button class="icona-btn elimina" type="submit" aria-label="Elimina {{ m.nome }}">{{ icona("cestino") }}</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        <form class="materie-form" method="POST" action="{{ url_for('crea_materia') }}">
+            <div class="campo">
+                <label for="nome-materia">Nuova materia</label>
+                <input id="nome-materia" name="nome" type="text" maxlength="50" required placeholder="Es. Telecomunicazioni">
+            </div>
+            <button class="btn btn-primario" type="submit">{{ icona("piu") }} Aggiungi</button>
+        </form>
+    </section>
 </main>
 {% endblock %}

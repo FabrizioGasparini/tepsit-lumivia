@@ -4,8 +4,8 @@ import pymysql
 
 # dati per collegarsi al database (la password si mette nel file .env)
 DB_CONFIG = {
-    "host": os.environ.get("DB_HOST", "10.10.0.10"),
-    "user": os.environ.get("DB_USER", "gasparini.fabrizio"),
+    "host": os.environ.get("DB_HOST", "localhost"),
+    "user": os.environ.get("DB_USER", "root"),
     "password": os.environ.get("DB_PASSWORD", ""),
     "database": os.environ.get("DB_NAME", "fgasparini"),
     "cursorclass": pymysql.cursors.DictCursor,
@@ -67,6 +67,27 @@ def crea_tabelle():
             dimensione INT NOT NULL
         ) DEFAULT CHARSET=utf8mb4
     """)
+    # materie e voti: relazione N a N tra studenti e materie.
+    # la tabella voti fa da "ponte" e ha anche i suoi attributi (voto e data)
+    scrivi("""
+        CREATE TABLE IF NOT EXISTS materie (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            nome VARCHAR(50) NOT NULL UNIQUE
+        ) DEFAULT CHARSET=utf8mb4
+    """)
+    scrivi("""
+        CREATE TABLE IF NOT EXISTS voti (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            studente_id INT NOT NULL,
+            materia_id INT NOT NULL,
+            voto DECIMAL(4,2) NOT NULL,
+            data DATE NOT NULL
+        ) DEFAULT CHARSET=utf8mb4
+    """)
+    if not leggi("SELECT id FROM materie LIMIT 1"):
+        for nome in ["Italiano", "Storia", "Inglese", "Matematica", "Informatica", "Sistemi e reti", "TPSIT"]:
+            scrivi("INSERT INTO materie (nome) VALUES (%s)", (nome,))
+
     scrivi("""
         CREATE TABLE IF NOT EXISTS log_attivita (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -159,6 +180,7 @@ def aggiorna_studente(id_studente, dati):
 
 
 def elimina_studente(id_studente):
+    scrivi("DELETE FROM voti WHERE studente_id = %s", (id_studente,))
     scrivi("DELETE FROM foto_studenti WHERE studente_id = %s", (id_studente,))
     scrivi("DELETE FROM studenti WHERE id = %s", (id_studente,))
 
@@ -182,6 +204,74 @@ def elimina_foto(id_studente):
 
 def conta_foto():
     return leggi("SELECT COUNT(*) AS n FROM foto_studenti")[0]["n"]
+
+
+# ---------- materie e voti (relazione N a N) ----------
+
+def elenco_materie():
+    # per ogni materia conto quanti voti ci sono
+    return leggi("""SELECT m.id, m.nome, COUNT(v.id) AS n_voti
+                    FROM materie m LEFT JOIN voti v ON v.materia_id = m.id
+                    GROUP BY m.id, m.nome ORDER BY m.nome""")
+
+
+def leggi_materia(id_materia):
+    righe = leggi("SELECT * FROM materie WHERE id = %s", (id_materia,))
+    return righe[0] if righe else None
+
+
+def leggi_materia_per_nome(nome):
+    righe = leggi("SELECT * FROM materie WHERE nome = %s", (nome,))
+    return righe[0] if righe else None
+
+
+def crea_materia(nome):
+    return scrivi("INSERT INTO materie (nome) VALUES (%s)", (nome,))
+
+
+def elimina_materia(id_materia):
+    # prima tolgo i voti, poi ricalcolo la media degli studenti che li avevano
+    studenti = leggi("SELECT DISTINCT studente_id FROM voti WHERE materia_id = %s", (id_materia,))
+    scrivi("DELETE FROM voti WHERE materia_id = %s", (id_materia,))
+    scrivi("DELETE FROM materie WHERE id = %s", (id_materia,))
+    for r in studenti:
+        aggiorna_media(r["studente_id"])
+
+
+def voti_studente(id_studente):
+    return leggi("""SELECT v.id, v.voto, v.data, m.nome AS materia
+                    FROM voti v JOIN materie m ON m.id = v.materia_id
+                    WHERE v.studente_id = %s ORDER BY m.nome, v.data""", (id_studente,))
+
+
+def medie_per_materia(id_studente):
+    return leggi("""SELECT m.nome AS materia, AVG(v.voto) AS media, COUNT(*) AS n
+                    FROM voti v JOIN materie m ON m.id = v.materia_id
+                    WHERE v.studente_id = %s GROUP BY m.nome ORDER BY m.nome""", (id_studente,))
+
+
+def aggiungi_voto(id_studente, id_materia, voto, data):
+    scrivi("INSERT INTO voti (studente_id, materia_id, voto, data) VALUES (%s, %s, %s, %s)",
+           (id_studente, id_materia, voto, data))
+    aggiorna_media(id_studente)
+
+
+def leggi_voto(id_voto):
+    righe = leggi("SELECT * FROM voti WHERE id = %s", (id_voto,))
+    return righe[0] if righe else None
+
+
+def elimina_voto(id_voto):
+    voto = leggi_voto(id_voto)
+    scrivi("DELETE FROM voti WHERE id = %s", (id_voto,))
+    aggiorna_media(voto["studente_id"])
+
+
+def aggiorna_media(id_studente):
+    # se lo studente ha dei voti la media in studenti si calcola da sola
+    righe = leggi("SELECT AVG(voto) AS media FROM voti WHERE studente_id = %s", (id_studente,))
+    if righe[0]["media"] is not None:
+        scrivi("UPDATE studenti SET media_voti = %s WHERE id = %s", (righe[0]["media"], id_studente))
 
 
 # ---------- utenti ----------

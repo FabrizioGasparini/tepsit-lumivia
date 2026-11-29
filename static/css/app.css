@@ -1073,6 +1073,48 @@ tr:hover .azioni-riga, .azioni-riga:focus-within { opacity: 1; }
 .dettagli dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .scheda-azioni { margin-top: 20px; }
 
+/* voti per materia (scheda studente) */
+.voti-pannello { margin-top: 20px; overflow: hidden; }
+.voti-pannello h2, .materie-pannello h2 { font-size: 16px; margin: 0; }
+.voti-celle { white-space: normal !important; }
+.voto-chip {
+    display: inline-flex; align-items: center; gap: 2px;
+    height: 28px; margin: 2px 4px 2px 0; padding: 0 10px;
+    border-radius: 8px;
+    background: var(--blu-tenue); color: var(--blu);
+    font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.voto-chip.insuff { background: var(--rosso-tenue); color: var(--rosso); }
+.voto-chip.ottimo { background: var(--verde-tenue); color: var(--verde); }
+.voto-chip form { margin: 0; display: flex; }
+.voto-chip button {
+    display: grid; place-items: center;
+    width: 18px; height: 18px; margin-right: -4px; padding: 0;
+    border: 0; border-radius: 5px; background: none;
+    color: inherit; opacity: 0.55; cursor: pointer;
+}
+.voto-chip button:hover { opacity: 1; background: var(--superficie); }
+.voto-chip button svg { width: 12px; height: 12px; }
+.voti-form, .materie-form {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 12px;
+    padding: 18px 20px 4px;
+    border-top: 1px solid var(--linea);
+    background: var(--superficie-2);
+}
+.voti-form .campo { flex: 1 1 140px; }
+.voti-form .campo:first-child { flex: 2 1 200px; }
+.materie-form .campo { flex: 1 1 240px; }
+.voti-form .btn, .materie-form .btn { margin-bottom: 18px; }
+
+/* materie (area gestori) */
+.materie-pannello { margin-top: 20px; }
+.materie-elenco { list-style: none; margin: 0; padding: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.materie-elenco li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: var(--r-m); }
+.materie-elenco li:hover { background: var(--superficie-2); }
+.materie-elenco strong { font-weight: 600; }
+.materie-elenco small { flex: 1; white-space: nowrap; }
+.materie-elenco form { margin: 0; }
+
 @media (max-width: 640px) {
     .scheda { flex-direction: column; align-items: flex-start; gap: 18px; }
     .scheda-foto { width: 104px; height: 104px; border-radius: 26px; }

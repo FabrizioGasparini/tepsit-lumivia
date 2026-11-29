@@ -383,7 +383,17 @@ def leggi_studente_o_404(id_studente):
 @app.route("/studenti/<int:id_studente>")
 @login_richiesto
 def scheda_studente(id_studente):
-    return render_template("studente.html", s=leggi_studente_o_404(id_studente))
+    studente = leggi_studente_o_404(id_studente)
+
+    # raggruppo i voti per materia: {"Matematica": {"media": 7.5, "voti": [...]}, ...}
+    materie_studente = {}
+    for m in DB_tool.medie_per_materia(id_studente):
+        materie_studente[m["materia"]] = {"media": m["media"], "voti": []}
+    for v in DB_tool.voti_studente(id_studente):
+        materie_studente[v["materia"]]["voti"].append(v)
+
+    return render_template("studente.html", s=studente, materie_studente=materie_studente,
+                           materie=DB_tool.elenco_materie(), oggi=date.today().isoformat())
 
 
 @app.route("/studenti/<int:id_studente>/foto")
@@ -501,6 +511,73 @@ def elimina_studente(id_studente):
     return redirect(url_for("dashboard"))
 
 
+# ---------- voti e materie (solo admin) ----------
+
+@app.route("/studenti/<int:id_studente>/voti", methods=["POST"])
+@admin_richiesto
+def aggiungi_voto(id_studente):
+    studente = leggi_studente_o_404(id_studente)
+    materia = DB_tool.leggi_materia(request.form.get("materia", type=int))
+    try:
+        voto = float(request.form.get("voto", "").replace(",", "."))
+        data = date.fromisoformat(request.form.get("data", ""))
+    except ValueError:
+        voto, data = None, None
+
+    if not materia:
+        flash("Scegli una materia.", "errore")
+    elif voto is None or not 1 <= voto <= 10:
+        flash("Il voto deve essere un numero da 1 a 10.", "errore")
+    elif data is None or data > date.today():
+        flash("La data del voto non è valida.", "errore")
+    else:
+        DB_tool.aggiungi_voto(id_studente, materia["id"], voto, data)
+        registra("nuovo voto", f"{studente['nome']} {studente['cognome']}: {voto:g} in {materia['nome']}")
+        flash(f"Voto di {materia['nome']} aggiunto.", "ok")
+    return redirect(url_for("scheda_studente", id_studente=id_studente) + "#voti")
+
+
+@app.route("/voti/<int:id_voto>/elimina", methods=["POST"])
+@admin_richiesto
+def elimina_voto(id_voto):
+    voto = DB_tool.leggi_voto(id_voto)
+    if not voto:
+        abort(404)
+    studente = DB_tool.leggi_studente(voto["studente_id"])
+    materia = DB_tool.leggi_materia(voto["materia_id"])
+    DB_tool.elimina_voto(id_voto)
+    registra("elimina voto", f"{studente['nome']} {studente['cognome']}: {float(voto['voto']):g} in {materia['nome']}")
+    flash("Voto eliminato.", "ok")
+    return redirect(url_for("scheda_studente", id_studente=voto["studente_id"]) + "#voti")
+
+
+@app.route("/materie", methods=["POST"])
+@admin_richiesto
+def crea_materia():
+    nome = request.form.get("nome", "").strip()
+    if len(nome) < 2 or len(nome) > 50:
+        flash("Il nome della materia deve avere da 2 a 50 caratteri.", "errore")
+    elif DB_tool.leggi_materia_per_nome(nome):
+        flash("Questa materia esiste già.", "errore")
+    else:
+        DB_tool.crea_materia(nome)
+        registra("nuova materia", nome)
+        flash(f"Materia {nome} aggiunta.", "ok")
+    return redirect(url_for("pannello_gestione") + "#materie")
+
+
+@app.route("/materie/<int:id_materia>/elimina", methods=["POST"])
+@admin_richiesto
+def elimina_materia(id_materia):
+    materia = DB_tool.leggi_materia(id_materia)
+    if not materia:
+        abort(404)
+    DB_tool.elimina_materia(id_materia)
+    registra("elimina materia", materia["nome"])
+    flash(f"Materia {materia['nome']} eliminata.", "ok")
+    return redirect(url_for("pannello_gestione") + "#materie")
+
+
 # ---------- area gestori e utenti (solo admin) ----------
 
 @app.route("/gestione")
@@ -515,6 +592,7 @@ def pannello_gestione():
         admin=len([u for u in utenti if u["ruolo"] == "admin"]),
         in_attesa=[u for u in utenti if not u["attivo"]],
         attivita=DB_tool.ultime_attivita(),
+        materie=DB_tool.elenco_materie(),
         smtp="sviluppo (email nel terminale)" if mail_tool.modalita_sviluppo() else mail_tool.server_smtp(),
     )
 
@@ -615,9 +693,6 @@ def mostra_riepilogo():
 # ---------- avvio ----------
 
 if __name__ == "__main__":
-    if not DB_tool.DB_CONFIG["password"]:
-        DB_tool.DB_CONFIG["password"] = getpass("Password del database: ")
-
     DB_tool.crea_tabelle()
 
     # la prima volta non ci sono admin: lo creo dal terminale (è già attivo)

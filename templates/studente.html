@@ -61,11 +61,71 @@
         </dl>
     </section>
 
+    {# voti per materia: relazione N a N studenti <-> materie (tabella voti) #}
+    <section class="pannello voti-pannello entra" style="--r: 6" id="voti">
+        <div class="risultati-testa">
+            <h2>Voti per materia</h2>
+            {% if materie_studente %}<span class="tenue">la media generale si calcola da questi voti</span>{% endif %}
+        </div>
+        {% if materie_studente %}
+        <div class="tabella-wrap">
+            <table class="tabella">
+                <thead><tr><th>Materia</th><th>Voti</th><th class="destra">Media</th></tr></thead>
+                <tbody>
+                    {% for nome, m in materie_studente.items() %}
+                    <tr class="riga" style="--i: {{ loop.index0 }}">
+                        <td><strong>{{ nome }}</strong></td>
+                        <td class="voti-celle">
+                            {% for v in m.voti %}
+                            <span class="voto-chip {{ 'insuff' if v.voto < 6 else ('ottimo' if v.voto >= 8 else '') }}" title="{{ v.data|data_it }}">
+                                {{ "%g"|format(v.voto)|replace(".", ",") }}
+                                {% if utente_corrente.ruolo == "admin" %}
+                                <form method="POST" action="{{ url_for('elimina_voto', id_voto=v.id) }}"
+                                      data-conferma="Il voto {{ '%g'|format(v.voto)|replace('.', ',') }} di {{ nome }} del {{ v.data|data_it }} verrà eliminato."
+                                      data-conferma-titolo="Eliminare il voto?" data-conferma-azione="Elimina">
+                                    <button type="submit" aria-label="Elimina il voto">{{ icona("x") }}</button>
+                                </form>
+                                {% endif %}
+                            </span>
+                            {% endfor %}
+                        </td>
+                        <td class="destra"><span class="voto {{ 'insuff' if m.media < 6 else ('ottimo' if m.media >= 8 else '') }}">{{ "%.2f"|format(m.media)|replace(".", ",") }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="vuoto">{{ icona("attivita") }}<strong>Nessun voto registrato</strong>
+            {% if utente_corrente.ruolo == "admin" %}Aggiungi il primo voto qui sotto.{% else %}I voti compariranno qui quando un gestore li inserirà.{% endif %}</div>
+        {% endif %}
+
+        {% if utente_corrente.ruolo == "admin" %}
+        <form class="voti-form" method="POST" action="{{ url_for('aggiungi_voto', id_studente=s.id) }}">
+            <div class="campo">
+                <label for="materia">Materia</label>
+                <select id="materia" name="materia" required>
+                    {% for m in materie %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="campo">
+                <label for="voto">Voto</label>
+                <input id="voto" name="voto" type="number" min="1" max="10" step="0.25" required placeholder="7,5">
+            </div>
+            <div class="campo">
+                <label for="data">Data</label>
+                <input id="data" name="data" type="date" max="{{ oggi }}" value="{{ oggi }}" required>
+            </div>
+            <button class="btn btn-primario" type="submit">{{ icona("piu") }} Aggiungi voto</button>
+        </form>
+        {% endif %}
+    </section>
+
     {% if utente_corrente.ruolo == "admin" %}
-    <div class="azioni scheda-azioni entra" style="--r: 6">
+    <div class="azioni scheda-azioni entra" style="--r: 7">
         <a class="btn btn-primario" href="{{ url_for('modifica_studente', id_studente=s.id) }}">{{ icona("matita") }} Modifica</a>
         <form method="POST" action="{{ url_for('elimina_studente', id_studente=s.id) }}"
-              data-conferma="{{ s.nome }} {{ s.cognome }} e la sua foto verranno eliminati definitivamente."
+              data-conferma="{{ s.nome }} {{ s.cognome }} con la sua foto e i suoi voti verranno eliminati definitivamente."
               data-conferma-titolo="Eliminare lo studente?" data-conferma-azione="Elimina">
             <button class="btn btn-pericolo" type="submit">{{ icona("cestino") }} Elimina</button>
         </form>

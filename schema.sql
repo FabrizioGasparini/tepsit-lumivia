@@ -1,9 +1,24 @@
--- Tabelle create dall'applicazione nel database fgasparini.
+-- Tabelle del database fgasparini.
+-- Non serve lanciare questo file: le tabelle (tranne studenti) le crea l'app al primo avvio
+-- con DB_tool.crea_tabelle(). Questo file serve solo a vedere la struttura.
 
 USE fgasparini;
 
--- Account dell'applicazione.
---   password_hash: "pbkdf2:sha256:600000$<salt>$<hash>", mai la password in chiaro
+-- Tabella già presente: gli studenti della scuola.
+-- media_voti si aggiorna da sola quando lo studente ha dei voti nella tabella voti.
+CREATE TABLE IF NOT EXISTS studenti (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    nome         VARCHAR(50),
+    cognome      VARCHAR(50),
+    classe       VARCHAR(5),
+    indirizzo    VARCHAR(50),
+    data_nascita DATE,
+    email        VARCHAR(100),
+    media_voti   DECIMAL(4,2)
+) DEFAULT CHARSET=utf8mb4;
+
+-- Account dell'app.
+--   password_hash: hash pbkdf2:sha256 con salt, mai la password in chiaro
 --   ruolo:  admin = gestore (CRUD), utente = utente base (sola lettura)
 --   attivo: 0 finché l'utente non apre il link nell'email di conferma
 CREATE TABLE IF NOT EXISTS utenti (
@@ -14,37 +29,46 @@ CREATE TABLE IF NOT EXISTS utenti (
     ruolo         ENUM('admin', 'utente') NOT NULL DEFAULT 'utente',
     attivo        TINYINT(1) NOT NULL DEFAULT 0,
     creato        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) DEFAULT CHARSET=utf8mb4;
 
--- Link inviati per email (conferma account e reset password).
+-- Link inviati per email (conferma account e reset password). Relazione 1:N con utenti.
 -- Si salva solo l'hash SHA-256 del token: il token vero esiste solo nell'email.
 CREATE TABLE IF NOT EXISTS token_email (
     token_hash CHAR(64) PRIMARY KEY,
-    utente_id  INT NOT NULL,
+    utente_id  INT NOT NULL,              -- -> utenti.id
     tipo       ENUM('attivazione', 'reset') NOT NULL,
-    scadenza   DATETIME NOT NULL,
-    creato     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_utente (utente_id, tipo)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    scadenza   DATETIME NOT NULL
+) DEFAULT CHARSET=utf8mb4;
 
--- Foto degli studenti salvate come BLOB (una per studente).
--- Le immagini vengono ridimensionate a max 600x600 e salvate in JPEG.
+-- Foto degli studenti salvate come BLOB. Relazione 1:1 con studenti.
 CREATE TABLE IF NOT EXISTS foto_studenti (
-    studente_id INT PRIMARY KEY,          -- = studenti.id
-    dati        MEDIUMBLOB  NOT NULL,     -- i byte dell'immagine (max 16 MB)
-    mime        VARCHAR(50) NOT NULL,     -- es. image/jpeg
-    dimensione  INT         NOT NULL,     -- in byte
-    caricata    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    studente_id INT PRIMARY KEY,          -- -> studenti.id
+    dati        MEDIUMBLOB  NOT NULL,     -- i byte dell'immagine JPEG
+    mime        VARCHAR(50) NOT NULL,     -- image/jpeg
+    dimensione  INT         NOT NULL      -- in byte
+) DEFAULT CHARSET=utf8mb4;
 
--- Registro delle operazioni (visibile nell'area gestori).
+-- Materie scolastiche.
+CREATE TABLE IF NOT EXISTS materie (
+    id   INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(50) NOT NULL UNIQUE
+) DEFAULT CHARSET=utf8mb4;
+
+-- Voti: tabella ponte della relazione N:M tra studenti e materie,
+-- con i suoi attributi (il voto e la data).
+CREATE TABLE IF NOT EXISTS voti (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    studente_id INT NOT NULL,             -- -> studenti.id
+    materia_id  INT NOT NULL,             -- -> materie.id
+    voto        DECIMAL(4,2) NOT NULL,
+    data        DATE NOT NULL
+) DEFAULT CHARSET=utf8mb4;
+
+-- Registro delle operazioni (visibile nell'area gestori). Relazione 1:N con utenti (username).
 CREATE TABLE IF NOT EXISTS log_attivita (
     id        INT AUTO_INCREMENT PRIMARY KEY,
-    utente_id INT NULL,
-    username  VARCHAR(30) NULL,
+    username  VARCHAR(30),
     azione    VARCHAR(30) NOT NULL,
     dettaglio VARCHAR(255) NOT NULL DEFAULT '',
-    quando    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_quando (quando)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    quando    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) DEFAULT CHARSET=utf8mb4;
