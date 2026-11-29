@@ -27,7 +27,7 @@
 
     <div class="link-riga entra" style="--r: 3">
         <a href="{{ url_for('password_dimenticata') }}">Password dimenticata?</a>
-        <a href="{{ url_for('reinvia_conferma') }}">Non hai ricevuto l'email?</a>
+        <a href="{{ url_for('reinvia_conferma') }}">Non hai ricevuto il codice?</a>
     </div>
     <p class="accesso-piede entra" style="--r: 4">Non hai un account? <a href="{{ url_for('registrati') }}">Registrati</a></p>
 {% endblock %}
@@ -45,7 +45,7 @@
             // account non attivato: offro il reinvio dell'email
             const a = document.createElement("a");
             a.href = link;
-            a.textContent = " Invia di nuovo il link";
+            a.textContent = " Inserisci il codice";
             testoErrore.append(a);
         }
         boxErrore.hidden = false;

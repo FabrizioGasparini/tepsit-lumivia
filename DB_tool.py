@@ -1,4 +1,6 @@
 import os
+import random
+from datetime import date, timedelta
 
 import pymysql
 
@@ -11,7 +13,8 @@ DB_CONFIG = {
     "cursorclass": pymysql.cursors.DictCursor,
 }
 
-CAMPI_STUDENTE = ["nome", "cognome", "classe", "indirizzo", "data_nascita", "email", "media_voti"]
+# media_voti non è nella lista: non si scrive a mano, la calcola aggiorna_media() dai voti
+CAMPI_STUDENTE = ["nome", "cognome", "classe", "indirizzo", "data_nascita", "email"]
 
 
 def connetti():
@@ -56,9 +59,13 @@ def crea_tabelle():
             token_hash CHAR(64) PRIMARY KEY,
             utente_id INT NOT NULL,
             tipo ENUM('attivazione', 'reset') NOT NULL,
-            scadenza DATETIME NOT NULL
+            scadenza DATETIME NOT NULL,
+            tentativi INT NOT NULL DEFAULT 0
         ) DEFAULT CHARSET=utf8mb4
     """)
+    # la versione con i link non aveva il contatore dei tentativi
+    if not leggi("SHOW COLUMNS FROM token_email LIKE 'tentativi'"):
+        scrivi("ALTER TABLE token_email ADD COLUMN tentativi INT NOT NULL DEFAULT 0")
     scrivi("""
         CREATE TABLE IF NOT EXISTS foto_studenti (
             studente_id INT PRIMARY KEY,
@@ -169,13 +176,13 @@ def statistiche():
 
 
 def crea_studente(dati):
-    return scrivi("""INSERT INTO studenti (nome, cognome, classe, indirizzo, data_nascita, email, media_voti)
-                     VALUES (%s, %s, %s, %s, %s, %s, %s)""", [dati[c] for c in CAMPI_STUDENTE])
+    return scrivi("""INSERT INTO studenti (nome, cognome, classe, indirizzo, data_nascita, email)
+                     VALUES (%s, %s, %s, %s, %s, %s)""", [dati[c] for c in CAMPI_STUDENTE])
 
 
 def aggiorna_studente(id_studente, dati):
     scrivi("""UPDATE studenti SET nome=%s, cognome=%s, classe=%s, indirizzo=%s,
-              data_nascita=%s, email=%s, media_voti=%s WHERE id=%s""",
+              data_nascita=%s, email=%s WHERE id=%s""",
            [dati[c] for c in CAMPI_STUDENTE] + [id_studente])
 
 
@@ -268,10 +275,33 @@ def elimina_voto(id_voto):
 
 
 def aggiorna_media(id_studente):
-    # se lo studente ha dei voti la media in studenti si calcola da sola
-    righe = leggi("SELECT AVG(voto) AS media FROM voti WHERE studente_id = %s", (id_studente,))
-    if righe[0]["media"] is not None:
-        scrivi("UPDATE studenti SET media_voti = %s WHERE id = %s", (righe[0]["media"], id_studente))
+    # la media è sempre quella vera dei voti (NULL se lo studente non ha ancora voti)
+    scrivi("""UPDATE studenti SET media_voti = (SELECT AVG(voto) FROM voti WHERE studente_id = %s)
+              WHERE id = %s""", (id_studente, id_studente))
+
+
+def ricalcola_medie():
+    # all'avvio rimetto in ordine le medie di tutti gli studenti
+    scrivi("UPDATE studenti s SET media_voti = (SELECT AVG(v.voto) FROM voti v WHERE v.studente_id = s.id)")
+
+
+def genera_voti_esempio(studente):
+    # 3 voti per materia, sparsi intorno alla media che lo studente aveva prima (o 6,5)
+    centro = float(studente["media_voti"] or 6.5)
+    inizio = date(date.today().year if date.today().month >= 9 else date.today().year - 1, 9, 15)
+    giorni = max((date.today() - inizio).days, 1)
+    for materia in leggi("SELECT id FROM materie"):
+        for _ in range(3):
+            voto = round(random.gauss(centro, 0.9) * 4) / 4   # a quarti: 6, 6.25 (6+), 6.5, 6.75 (7-)
+            voto = min(10, max(3, voto))
+            giorno = inizio + timedelta(days=random.randint(0, giorni))
+            scrivi("INSERT INTO voti (studente_id, materia_id, voto, data) VALUES (%s, %s, %s, %s)",
+                   (studente["id"], materia["id"], voto, giorno))
+
+
+def studenti_senza_voti():
+    return leggi("""SELECT id, nome, cognome, media_voti FROM studenti
+                    WHERE id NOT IN (SELECT studente_id FROM voti)""")
 
 
 # ---------- utenti ----------
@@ -321,7 +351,7 @@ def elimina_utente(id_utente):
     scrivi("DELETE FROM utenti WHERE id = %s", (id_utente,))
 
 
-# ---------- token per i link nelle email ----------
+# ---------- token nelle email (codice di verifica e link di reset) ----------
 
 def salva_token(utente_id, tipo, token_hash, minuti):
     # tengo solo l'ultimo link inviato
@@ -335,6 +365,20 @@ def utente_da_token(token_hash, tipo):
     righe = leggi("SELECT utente_id FROM token_email WHERE token_hash = %s AND tipo = %s AND scadenza > NOW()",
                   (token_hash, tipo))
     return righe[0]["utente_id"] if righe else None
+
+
+def leggi_codice(utente_id):
+    # il codice di verifica ancora valido dell'utente, con i secondi che mancano alla scadenza
+    righe = leggi("""SELECT token_hash, tentativi, TIMESTAMPDIFF(SECOND, NOW(), scadenza) AS secondi
+                     FROM token_email WHERE utente_id = %s AND tipo = 'attivazione' AND scadenza > NOW()""",
+                  (utente_id,))
+    return righe[0] if righe else None
+
+
+def aggiungi_tentativo(token_hash):
+    # conto i codici sbagliati e restituisco quanti sono
+    scrivi("UPDATE token_email SET tentativi = tentativi + 1 WHERE token_hash = %s", (token_hash,))
+    return leggi("SELECT tentativi FROM token_email WHERE token_hash = %s", (token_hash,))[0]["tentativi"]
 
 
 def elimina_token(token_hash):

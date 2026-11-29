@@ -18,9 +18,9 @@ Gli utenti si registrano e attivano l'account tramite **email di conferma**; i *
 
 | Requisito | Soluzione |
 |---|---|
-| **Registrazione con email di conferma** | `/registrati` crea l'account **disattivato** e invia un'email con un link personale (valido 24 ore, usabile una sola volta). Finché il link non viene aperto il login è bloccato. È possibile richiedere un nuovo link (`/reinvia-conferma`). L'invio è gestito dal modulo `mail_tool.py`. |
+| **Registrazione con email di conferma** | `/registrati` crea l'account **disattivato** e invia un'email con un **codice di 6 cifre**, da inserire nella pagina `/verifica`. Il codice vale 15 minuti, si può sbagliare al massimo 5 volte e si può chiederne uno nuovo. Finché l'account non è verificato il login è bloccato. L'invio è gestito dal modulo `mail_tool.py`. |
 | **Utenti con privilegi diversi** | Ruolo `admin` (**gestore**): CRUD su studenti e foto, gestione degli utenti base (attivazione, cambio ruolo, eliminazione). Ruolo `utente` (**base**): sola lettura. I permessi sono verificati **sul server** con i decoratori `login_richiesto` e `admin_richiesto`, non solo nascondendo i bottoni. |
-| **Password crittografate** | Hash **PBKDF2-SHA256** con *salt* casuale per ogni utente (`werkzeug.security`): nel database non c'è mai la password in chiaro. Anche i token dei link email sono salvati solo come hash **SHA-256**. |
+| **Password crittografate** | Hash **PBKDF2-SHA256** con *salt* casuale per ogni utente (`werkzeug.security`): nel database non c'è mai la password in chiaro. Anche i codici di verifica e i link di reset sono salvati solo come hash **SHA-256**. |
 | **Protezione da SQL injection** | Tutte le query sono nel modulo `DB_tool.py` e usano **query parametrizzate** (`cursor.execute(sql, parametri)` con `%s`): l'input dell'utente non viene mai concatenato nel codice SQL. In più ogni dato viene validato prima di arrivare al database. |
 | **Dashboard con i dati del database** | `/dashboard`: elenco studenti letto dal DB con ricerca, filtri (classe, indirizzo, media minima e massima), statistiche e miniature. I gestori vedono anche i comandi per **creare, modificare ed eliminare**. |
 | **Endpoint riservato ai gestori** | `/gestione` (area gestori): riepilogo, account in attesa di conferma (attivabili a mano) e **registro di tutte le operazioni**. Anche `/utenti` e le rotte di modifica sono riservate. |
@@ -28,7 +28,8 @@ Gli utenti si registrano e attivano l'account tramite **email di conferma**; i *
 | **Credenziali non su GitHub** | Password del database e dell'email stanno solo nel file `.env`, che è nel `.gitignore`. Nella repo c'è solo `.env.example` con valori di esempio. |
 
 ### Funzionalità aggiuntive
-- **Voti per materia** (relazione N:M tra studenti e materie): i gestori aggiungono ed eliminano voti dalla scheda dello studente e la media generale si ricalcola da sola. Le materie si gestiscono dall'area gestori.
+- **Voti per materia** (relazione N:M tra studenti e materie): i gestori aggiungono ed eliminano voti dalla scheda dello studente. La media non si scrive mai a mano: è sempre la media vera dei voti, calcolata dal database. Le materie si gestiscono dall'area gestori.
+- Pagina di verifica con **6 caselle animate**: avanzano da sole, accettano il codice incollato, si inviano appena è completo e mostrano il conto alla rovescia della scadenza. Dopo la verifica si entra subito.
 - Recupero **password dimenticata** via email, con disconnessione da tutti i dispositivi dopo il cambio.
 - **Registro attività**: chi ha fatto cosa e quando.
 - **Esporta CSV** dei risultati filtrati (si apre direttamente in Excel).
@@ -49,12 +50,12 @@ cp .env.example .env      # poi compila i valori (su Windows: copy .env.example 
 python app.py
 ```
 
-Poi apri <http://localhost:5001>. Al primo avvio l'app crea le tabelle che mancano e chiede username, password ed email del primo gestore.
+Poi apri <http://localhost:5001>. Al primo avvio l'app crea le tabelle che mancano e chiede username, password ed email del primo gestore. Se ci sono studenti senza voti, propone di generare dei voti di esempio; poi ricalcola tutte le medie dai voti.
 
 **Configurazione (`.env`)**
 - `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: accesso al database (in locale: `127.0.0.1`, `root`, password vuota, `fgasparini`).
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`: server per inviare le email. Con Gmail serve una *password per le app*.
-- Se `SMTP_HOST` è vuoto l'app è in **modalità sviluppo**: le email non partono, vengono salvate nella cartella `email_inviate/` e il link compare nel terminale.
+- Se `SMTP_HOST` è vuoto l'app è in **modalità sviluppo**: le email non partono, vengono salvate nella cartella `email_inviate/` e il codice (o il link) compare nel terminale.
 
 Il file `.env` contiene le credenziali ed è nel `.gitignore`, quindi non finisce mai su GitHub.
 
@@ -84,24 +85,26 @@ Il file `.env` contiene le credenziali ed è nel `.gitignore`, quindi non finisc
 | `.env.example` | Esempio di configurazione da copiare in `.env` |
 | `templates/` | Pagine HTML (Jinja2), tutte basate su `_base.html` |
 | `static/` | `css/app.css` (unico foglio di stile, tema chiaro e scuro), `js/app.js` (animazioni, filtri dal vivo, conferme), `fonts/` (caratteri inclusi) |
-| `docs/` | Schema E/R del database |
+| `docs/` | [Documentazione](docs/DOCUMENTAZIONE.md) con modello E/R e modello logico del database |
 
 ### Database
 
+Modelli completi e spiegazione nella **[documentazione](docs/DOCUMENTAZIONE.md)**.
+
 ![Schema E/R](docs/schema_ER.png)
 
-- `studenti`: tabella già presente (id, nome, cognome, classe, indirizzo, data_nascita, email, media_voti)
+- `studenti`: tabella già presente (id, nome, cognome, classe, indirizzo, data_nascita, email, media_voti); `media_voti` è calcolata dai voti
 - `foto_studenti`: immagini come BLOB, **1:1** con `studenti`
 - `materie` e `voti`: relazione **N:M** tra studenti e materie; `voti` è la tabella ponte e ha anche il voto e la data
 - `utenti`: account (username, email, hash della password, ruolo, attivo)
-- `token_email`: hash dei link di conferma e reset con scadenza, **1:N** con `utenti`
+- `token_email`: hash dei codici di verifica e dei link di reset, con scadenza e tentativi, **1:N** con `utenti`
 - `log_attivita`: registro delle operazioni, **1:N** con `utenti`
 
 ### Rotte principali
 
 | Rotta | Chi |
 |---|---|
-| `/login`, `/registrati`, `/conferma/<token>`, `/reinvia-conferma`, `/password-dimenticata`, `/reimposta-password/<token>` | tutti |
+| `/login`, `/registrati`, `/verifica`, `/verifica/nuovo-codice`, `/reinvia-conferma`, `/password-dimenticata`, `/reimposta-password/<token>` | tutti |
 | `/dashboard`, `/dashboard/export.csv`, `/studenti/<id>`, `/studenti/<id>/foto`, `/azienda`, `/form` | utenti loggati |
 | `/studenti/nuovo`, `/studenti/<id>/modifica`, `/studenti/<id>/elimina` | **gestori** |
 | `/studenti/<id>/voti`, `/voti/<id>/elimina`, `/materie`, `/materie/<id>/elimina` | **gestori** |

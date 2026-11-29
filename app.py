@@ -145,16 +145,26 @@ def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def invia_link(utente, tipo):
+MINUTI_CODICE = 15      # il codice di verifica vale 15 minuti
+TENTATIVI_CODICE = 5    # dopo 5 codici sbagliati bisogna chiederne uno nuovo
+
+
+def hash_codice(id_utente, codice):
+    # il codice ha solo 6 cifre, quindi nell'hash metto anche l'id dell'utente
+    return hash_token(f"{id_utente}:{codice}")
+
+
+def invia_codice(utente):
+    codice = f"{secrets.randbelow(1_000_000):06d}"   # 6 cifre casuali, es. 042913
+    DB_tool.salva_token(utente["id"], "attivazione", hash_codice(utente["id"], codice), MINUTI_CODICE)
+    mail_tool.invia_codice(utente["email"], utente["username"], codice)
+
+
+def invia_link_reset(utente):
     token = secrets.token_urlsafe(32)
-    if tipo == "attivazione":
-        DB_tool.salva_token(utente["id"], "attivazione", hash_token(token), 24 * 60)
-        link = url_for("conferma_account", token=token, _external=True)
-        mail_tool.invia_conferma(utente["email"], utente["username"], link)
-    else:
-        DB_tool.salva_token(utente["id"], "reset", hash_token(token), 60)
-        link = url_for("reimposta_password", token=token, _external=True)
-        mail_tool.invia_reset(utente["email"], utente["username"], link)
+    DB_tool.salva_token(utente["id"], "reset", hash_token(token), 60)
+    link = url_for("reimposta_password", token=token, _external=True)
+    mail_tool.invia_reset(utente["email"], utente["username"], link)
 
 
 def pagina_messaggio(simbolo, titolo, testo, azione=None):
@@ -186,8 +196,8 @@ def login_post():
     if not utente or not check_password_hash(utente["password_hash"], password):
         return jsonify({"errore": "Credenziali errate"}), 401
     if not utente["attivo"]:
-        return jsonify({"errore": "Account non ancora attivato: apri il link nell'email di conferma.",
-                        "reinvia": url_for("reinvia_conferma")}), 403
+        return jsonify({"errore": "Account non ancora attivato: inserisci il codice che ti abbiamo mandato via email.",
+                        "reinvia": url_for("verifica", email=utente["email"])}), 403
 
     return apri_sessione(jsonify({"redirect": url_for("dashboard")}), utente["id"])
 
@@ -215,10 +225,10 @@ def registrati():
     if errori:
         return render_template("registrati.html", errori=errori, username=username, email=email), 400
 
-    # l'account nasce disattivato: si attiva con il link nell'email
+    # l'account nasce disattivato: si attiva con il codice che arriva via email
     id_utente = DB_tool.crea_utente(username, hash_password(password), "utente", email, False)
     try:
-        invia_link(DB_tool.leggi_utente(id_utente), "attivazione")
+        invia_codice(DB_tool.leggi_utente(id_utente))
     except mail_tool.ErroreMail as e:
         print(e)
         DB_tool.elimina_utente(id_utente)  # senza email non potrebbe mai attivarlo
@@ -226,46 +236,84 @@ def registrati():
         return render_template("registrati.html", errori=errori, username=username, email=email), 400
 
     registra("registrazione", email, username)
-    return pagina_messaggio("busta", "Controlla la tua email",
-                            f"Ti abbiamo mandato un link a {email}. Aprilo entro 24 ore per attivare l'account.")
+    return redirect(url_for("verifica", email=email))
 
 
-@app.route("/conferma/<token>")
-def conferma_account(token):
-    id_utente = DB_tool.utente_da_token(hash_token(token), "attivazione")
-    if not id_utente:
-        return pagina_messaggio("attenzione", "Link non valido",
-                                "Il link è scaduto oppure è già stato usato.",
-                                (url_for("reinvia_conferma"), "Invia un nuovo link")), 400
+def pagina_verifica(email, errore=None, stato=200):
+    # passo al template anche quanti secondi mancano alla scadenza del codice (per il conto alla rovescia)
+    utente = DB_tool.leggi_utente_per_email(email)
+    codice = DB_tool.leggi_codice(utente["id"]) if utente else None
+    return render_template("verifica.html", email=email, errore=errore,
+                           secondi=codice["secondi"] if codice else 0,
+                           sviluppo=mail_tool.modalita_sviluppo()), stato
 
-    DB_tool.elimina_token(hash_token(token))  # un link vale una volta sola
-    DB_tool.attiva_utente(id_utente)
-    utente = DB_tool.leggi_utente(id_utente)
-    registra("conferma email", "account attivato", utente["username"])
-    flash("Account attivato! Ora puoi accedere.", "ok")
-    return redirect(url_for("login"))
+
+@app.route("/verifica", methods=["GET", "POST"])
+def verifica():
+    email = request.values.get("email", "").strip().lower()
+    if not email_valida(email):
+        return redirect(url_for("reinvia_conferma"))
+    if request.method == "GET":
+        return pagina_verifica(email)
+
+    codice = request.form.get("codice", "").strip()
+    utente = DB_tool.leggi_utente_per_email(email)
+    if utente and utente["attivo"]:
+        flash("Il tuo account è già attivo: accedi pure.", "ok")
+        return redirect(url_for("login"))
+
+    attivo = DB_tool.leggi_codice(utente["id"]) if utente else None
+    if not attivo:
+        return pagina_verifica(email, "Il codice è scaduto o non è mai stato inviato: chiedine uno nuovo.", 400)
+    if not secrets.compare_digest(hash_codice(utente["id"], codice), attivo["token_hash"]):
+        rimasti = TENTATIVI_CODICE - DB_tool.aggiungi_tentativo(attivo["token_hash"])
+        if rimasti <= 0:
+            DB_tool.elimina_token(attivo["token_hash"])   # troppi tentativi: il codice non vale più
+            return pagina_verifica(email, "Troppi tentativi sbagliati: chiedi un nuovo codice.", 400)
+        return pagina_verifica(email, f"Codice sbagliato, ti {'resta' if rimasti == 1 else 'restano'} "
+                                      f"{rimasti} {'tentativo' if rimasti == 1 else 'tentativi'}.", 400)
+
+    # codice giusto: attivo l'account e lo faccio entrare subito
+    DB_tool.elimina_token(attivo["token_hash"])
+    DB_tool.attiva_utente(utente["id"])
+    registra("conferma email", "account attivato con il codice", utente["username"])
+    flash(f"Benvenuto {utente['username']}, il tuo account è attivo!", "ok")
+    return apri_sessione(redirect(url_for("dashboard")), utente["id"])
+
+
+@app.route("/verifica/nuovo-codice", methods=["POST"])
+def nuovo_codice():
+    email = request.form.get("email", "").strip().lower()
+    utente = DB_tool.leggi_utente_per_email(email)
+    if utente and not utente["attivo"]:
+        try:
+            invia_codice(utente)
+        except mail_tool.ErroreMail as e:
+            print(e)
+    # stesso messaggio in ogni caso, così non si scopre quali email sono registrate
+    flash("Se l'account esiste e non è ancora attivo, ti abbiamo mandato un nuovo codice.", "ok")
+    return redirect(url_for("verifica", email=email))
 
 
 @app.route("/reinvia-conferma", methods=["GET", "POST"])
 def reinvia_conferma():
-    return richiesta_link("attivazione")
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if email_valida(email):
+            return nuovo_codice()
+        errori = ["Inserisci un'email valida."]
+    else:
+        email, errori = "", []
+    return render_template("richiesta_email.html", titolo="Non hai ricevuto il codice?",
+                           testo="Inserisci l'email con cui ti sei registrato: ti mandiamo un nuovo codice.",
+                           bottone="Invia un nuovo codice", errori=errori, email=email, azione=request.path)
 
 
 @app.route("/password-dimenticata", methods=["GET", "POST"])
 def password_dimenticata():
-    return richiesta_link("reset")
-
-
-def richiesta_link(tipo):
-    # stessa pagina per "reinvia conferma" e "password dimenticata"
-    if tipo == "attivazione":
-        titolo, testo, bottone = ("Non hai ricevuto l'email?",
-                                  "Inserisci l'email con cui ti sei registrato: ti mandiamo un nuovo link.",
-                                  "Invia di nuovo il link")
-    else:
-        titolo, testo, bottone = ("Password dimenticata",
-                                  "Inserisci l'email del tuo account: ti mandiamo un link per cambiarla.",
-                                  "Invia il link")
+    titolo, testo, bottone = ("Password dimenticata",
+                              "Inserisci l'email del tuo account: ti mandiamo un link per cambiarla.",
+                              "Invia il link")
 
     email = request.form.get("email", "").strip().lower()
     if request.method == "GET" or not email_valida(email):
@@ -274,10 +322,9 @@ def richiesta_link(tipo):
                                errori=errori, email=email, azione=request.path)
 
     utente = DB_tool.leggi_utente_per_email(email)
-    # per la conferma serve un account non attivo, per il reset uno attivo
-    if utente and bool(utente["attivo"]) == (tipo == "reset"):
+    if utente and utente["attivo"]:
         try:
-            invia_link(utente, tipo)
+            invia_link_reset(utente)
         except mail_tool.ErroreMail as e:
             print(e)
 
@@ -438,15 +485,6 @@ def controlla_studente(form):
         dati["data_nascita"] = date.fromisoformat(valori["data_nascita"])
     except ValueError:
         errori.append("La data di nascita non è valida.")
-
-    dati["media_voti"] = None
-    if valori["media_voti"]:
-        try:
-            dati["media_voti"] = float(valori["media_voti"].replace(",", "."))
-            if not 0 <= dati["media_voti"] <= 10:
-                errori.append("La media deve essere tra 0 e 10.")
-        except ValueError:
-            errori.append("La media deve essere un numero.")
 
     return dati, valori, errori
 
@@ -695,6 +733,16 @@ def mostra_riepilogo():
 if __name__ == "__main__":
     DB_tool.crea_tabelle()
 
+    # la media deve venire dai voti: chi non ha voti può riceverne alcuni di esempio
+    senza_voti = DB_tool.studenti_senza_voti()
+    if senza_voti:
+        print(f"{len(senza_voti)} studenti non hanno ancora voti.")
+        if input("Genero dei voti di esempio vicini alla loro media attuale? (s/n): ").strip().lower() == "s":
+            for studente in senza_voti:
+                DB_tool.genera_voti_esempio(studente)
+            print("Voti generati!")
+    DB_tool.ricalcola_medie()
+
     # la prima volta non ci sono admin: lo creo dal terminale (è già attivo)
     if DB_tool.conta_admin() == 0:
         print("Crea il primo utente admin")
@@ -705,6 +753,6 @@ if __name__ == "__main__":
         print("Admin creato!")
 
     if mail_tool.modalita_sviluppo():
-        print("Email in modalità sviluppo: i link compaiono qui nel terminale")
+        print("Email in modalità sviluppo: codici e link compaiono qui nel terminale")
 
     app.run(debug=True, port=5001, use_reloader=False)

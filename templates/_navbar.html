@@ -71,7 +71,7 @@
                 {% if request.endpoint != "login" %}
                 <a class="btn btn-fantasma btn-piccolo" href="{{ url_for('login') }}">Accedi</a>
                 {% endif %}
-                {% if request.endpoint != "registrati" %}
+                {% if request.endpoint not in ("registrati", "verifica") %}
                 <a class="btn btn-primario btn-piccolo" href="{{ url_for('registrati') }}">Crea un account</a>
                 {% endif %}
             </div>

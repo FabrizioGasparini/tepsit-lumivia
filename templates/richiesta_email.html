@@ -3,8 +3,8 @@
 {# Usata sia per "reinvia email di conferma" sia per "password dimenticata" #}
 {% block titolo %}{{ titolo }} · Lumivia{% endblock %}
 
-{% block lato_titolo %}Ti mandiamo un link nuovo.{% endblock %}
-{% block lato_testo %}Inserisci l'indirizzo email del tuo account. Il link arriva in pochi secondi; se non lo vedi, controlla nello spam.{% endblock %}
+{% block lato_titolo %}Ti mandiamo un'email nuova.{% endblock %}
+{% block lato_testo %}Inserisci l'indirizzo email del tuo account. L'email arriva in pochi secondi; se non lo vedi, controlla nello spam.{% endblock %}
 
 {% block modulo %}
     <a class="indietro entra" href="{{ url_for('login') }}">{{ icona("indietro") }} Accesso</a>

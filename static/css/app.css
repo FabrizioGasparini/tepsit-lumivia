@@ -618,6 +618,31 @@ svg.icona { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fil
     40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); }
 }
 
+/* codice di verifica: 6 caselle */
+.codice-caselle { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; }
+.codice-caselle input {
+    width: 100%; min-width: 0; height: 62px;
+    border: 1.5px solid var(--linea); border-radius: 14px;
+    background: var(--superficie);
+    color: var(--inchiostro);
+    font-family: var(--font-titoli); font-size: 28px; font-weight: 700; text-align: center;
+    caret-color: var(--blu);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.25s var(--molla), background-color 0.2s;
+    animation: entra 0.5s var(--esci) both; animation-delay: calc(var(--i) * 45ms + 200ms);
+}
+.codice-caselle input:focus { outline: none; border-color: var(--blu); box-shadow: 0 0 0 4px var(--blu-tenue); transform: translateY(-2px); }
+.codice-caselle input.piena { border-color: color-mix(in srgb, var(--blu) 45%, var(--linea)); background: var(--blu-tenue); }
+.codice-trattino { flex: 0 0 10px; height: 2px; border-radius: 1px; background: var(--linea); }
+.codice-caselle.sbagliato input { border-color: var(--rosso); animation: scuoti 0.45s var(--esci); }
+.codice-caselle.completo input { border-color: var(--verde); background: var(--verde-tenue); color: var(--verde); transform: scale(1.04); }
+.codice-caselle.completo input:nth-of-type(n) { transition-delay: calc(var(--i) * 40ms); }
+.codice-scadenza { margin: 0 0 18px; font-size: 13.5px; }
+.codice-scadenza strong { color: var(--inchiostro); }
+.btn-testo { padding: 0; border: 0; background: none; color: var(--blu); font: inherit; font-weight: 600; cursor: pointer; }
+.btn-testo:hover { text-decoration: underline; }
+.codice-nuovo { justify-content: center; gap: 6px; }
+@media (max-width: 400px) { .codice-caselle { gap: 5px; } .codice-caselle input { height: 54px; font-size: 24px; } }
+
 /* robustezza password */
 .forza { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
 .forza span { height: 4px; border-radius: 2px; background: var(--linea-2); overflow: hidden; position: relative; }
@@ -1073,6 +1098,15 @@ tr:hover .azioni-riga, .azioni-riga:focus-within { opacity: 1; }
 .dettagli dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .scheda-azioni { margin-top: 20px; }
 
+/* media calcolata dai voti (form studente) */
+.media-auto {
+    display: flex; align-items: center; gap: 10px;
+    height: 44px; padding: 0 14px;
+    border: 1px dashed var(--linea); border-radius: 10px;
+    background: var(--superficie-2); font-size: 14px;
+}
+.media-auto strong { color: var(--blu); font-variant-numeric: tabular-nums; }
+
 /* voti per materia (scheda studente) */
 .voti-pannello { margin-top: 20px; overflow: hidden; }
 .voti-pannello h2, .materie-pannello h2 { font-size: 16px; margin: 0; }
@@ -1511,4 +1545,9 @@ fieldset.segmenti { border: 0; padding: 0; margin: 0 0 22px; }
     .lato-logo { width: 64px; top: 22px; right: 22px; bottom: auto; }
     .voti-volanti { display: none; }   /* nel pannello stretto coprivano il titolo */
     .accesso-lato h2 { max-width: calc(100% - 80px); }
+}
+
+/* su schermi stretti, se ci sono sia "Accedi" sia "Crea un account", tengo solo "Accedi" */
+@media (max-width: 420px) {
+    .barra-dx .btn-fantasma.btn-piccolo + .btn-primario { display: none; }
 }

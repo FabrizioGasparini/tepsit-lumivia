@@ -30,19 +30,24 @@ I permessi sono controllati **sul server** con due decoratori, `login_richiesto`
 
 - **Password:** nel database c'è solo l'hash **PBKDF2-SHA256** con un *salt* casuale (`generate_password_hash` di Werkzeug). Al login l'hash viene ricalcolato e confrontato con `check_password_hash`.
 - **SQL injection:** tutte le query usano i parametri `%s` (`cursor.execute(sql, parametri)`). L'input dell'utente non viene mai incollato dentro la stringa SQL.
-- **Link via email:** il token è casuale (`secrets.token_urlsafe`) e nel database se ne salva solo l'hash SHA-256. Ha una scadenza (24 ore per l'attivazione, 60 minuti per il reset) e si può usare una volta sola.
+- **Codice di verifica:** 6 cifre casuali generate con `secrets` (non con `random`, che è prevedibile). Nel database c'è solo l'hash SHA-256 di `id_utente:codice`: con l'id dentro, lo stesso codice di due utenti dà hash diversi. Vale 15 minuti, una volta sola, e dopo 5 tentativi sbagliati viene cancellato, così non si può provare a indovinarlo.
+- **Link di reset password:** token casuale (`secrets.token_urlsafe`), salvato come hash SHA-256, valido 60 minuti e una volta sola.
 - **Sessioni:** dopo il login il browser riceve un cookie `HttpOnly` con un token casuale, che scade dopo un'ora. Il logout lo cancella. Cambiando password o eliminando un utente si chiudono anche le sue sessioni.
 - **Credenziali:** la password del database e dell'email stanno nel file `.env`, che è nel `.gitignore`. Su GitHub c'è solo `.env.example`.
 - **Foto:** prima di salvarla, Pillow controlla che sia davvero un'immagine, la ridimensiona a massimo 600×600 e la converte in JPEG.
 
-## 4. Registrazione con email di conferma
+## 4. Registrazione con codice di verifica
 
 1. L'utente compila `/registrati`: l'account viene creato **disattivato** (`attivo = 0`).
-2. L'app genera un token e manda un'email con il link `/conferma/<token>`.
-3. Quando l'utente apre il link, l'account si attiva e il token viene cancellato.
-4. Finché l'account non è attivo, il login risponde "Account non ancora attivato" e propone di rimandare il link.
+2. L'app genera un codice di 6 cifre, ne salva l'hash in `token_email` (scadenza 15 minuti) e lo manda via email.
+3. L'utente viene portato su `/verifica`, dove scrive il codice nelle 6 caselle. Il JavaScript passa da solo alla casella dopo, accetta il codice incollato e invia il modulo appena le cifre sono 6.
+4. Il server confronta l'hash. Se il codice è sbagliato aumenta `tentativi` e dice quanti ne restano; al quinto errore il codice viene cancellato.
+5. Se è giusto: l'account si attiva, il codice si cancella e l'utente entra subito nella dashboard.
+6. Da `/verifica` si può chiedere un nuovo codice: quello vecchio smette di valere.
 
-Se nel `.env` manca il server SMTP, l'app è in **modalità sviluppo**: l'email viene salvata in `email_inviate/` e il link compare nel terminale.
+Finché l'account non è attivo, il login risponde "Account non ancora attivato" e porta alla pagina di verifica.
+
+Se nel `.env` manca il server SMTP, l'app è in **modalità sviluppo**: l'email viene salvata in `email_inviate/` e il codice compare nel terminale.
 
 ## 5. Modello concettuale (E/R)
 
@@ -73,7 +78,7 @@ Lo schema in forma testuale (chiave primaria sottolineata, *corsivo* = chiave es
 - MATERIE(<u>id</u>, nome)
 - VOTI(<u>id</u>, *studente_id*, *materia_id*, voto, data)
 - UTENTI(<u>id</u>, username, email, password_hash, ruolo, attivo, creato)
-- TOKEN_EMAIL(<u>token_hash</u>, *utente_id*, tipo, scadenza)
+- TOKEN_EMAIL(<u>token_hash</u>, *utente_id*, tipo, scadenza, tentativi)
 - LOG_ATTIVITA(<u>id</u>, *username*, azione, dettaglio, quando)
 
 I collegamenti tra le tabelle li mantiene il codice. Per esempio `elimina_studente` cancella anche la sua foto e i suoi voti, ed `elimina_utente` cancella anche i suoi token. Il file `schema.sql` contiene il `CREATE TABLE` di ogni tabella.
@@ -89,19 +94,22 @@ WHERE v.studente_id = %s
 GROUP BY m.nome ORDER BY m.nome
 ```
 
-Quando si aggiunge o si elimina un voto, la media generale si aggiorna da sola (`DB_tool.aggiorna_media`):
+La media generale non si scrive mai a mano: quando si aggiunge o si elimina un voto, `DB_tool.aggiorna_media` la ricalcola con una subquery (se lo studente non ha voti diventa `NULL`):
 
 ```sql
-SELECT AVG(voto) AS media FROM voti WHERE studente_id = %s
-UPDATE studenti SET media_voti = %s WHERE id = %s
+UPDATE studenti
+SET media_voti = (SELECT AVG(voto) FROM voti WHERE studente_id = %s)
+WHERE id = %s
 ```
+
+All'avvio `DB_tool.ricalcola_medie` fa la stessa cosa per tutti gli studenti, così la media è sempre quella vera dei voti. Se ci sono studenti senza voti, l'app propone di generarne alcuni di esempio, vicini alla media che avevano prima.
 
 ## 7. Pagine principali
 
 | Rotta | Chi | Cosa fa |
 |---|---|---|
 | `/login`, `/registrati` | tutti | Accesso e registrazione |
-| `/conferma/<token>`, `/reinvia-conferma` | tutti | Conferma dell'email |
+| `/verifica`, `/verifica/nuovo-codice`, `/reinvia-conferma` | tutti | Verifica dell'account con il codice |
 | `/password-dimenticata`, `/reimposta-password/<token>` | tutti | Recupero password |
 | `/dashboard` | loggati | Elenco studenti con ricerca, filtri e statistiche |
 | `/dashboard/export.csv` | loggati | Esporta in CSV gli studenti filtrati |
@@ -120,4 +128,4 @@ cp .env.example .env      # e poi si compilano i valori
 python app.py
 ```
 
-L'app parte su <http://localhost:5001>. Al primo avvio crea le tabelle che mancano, inserisce le materie di base e chiede i dati del primo gestore.
+L'app parte su <http://localhost:5001>. Al primo avvio crea le tabelle che mancano, inserisce le materie di base, propone i voti di esempio per chi non ne ha, ricalcola le medie e chiede i dati del primo gestore.

@@ -1,0 +1,103 @@
+{% extends "_accesso.html" %}
+{% from "_icone.html" import icona %}
+{# Verifica dell'account con il codice di 6 cifre arrivato via email #}
+{% block titolo %}Verifica il tuo account · Lumivia{% endblock %}
+
+{% block lato_titolo %}Sei cifre e sei dentro.{% endblock %}
+{% block lato_testo %}Il codice serve a dimostrare che l'email è davvero tua. Vale 15 minuti e si può sbagliare al massimo 5 volte.{% endblock %}
+
+{% block modulo %}
+    <div class="esito-segno busta">{{ icona("busta") }}</div>
+    <h1 class="entra" style="--r: 1">Inserisci il codice</h1>
+    <p class="sotto entra" style="--r: 2">Lo abbiamo mandato a <strong>{{ email }}</strong>. Controlla anche nello spam.</p>
+
+    {% if errore %}
+    <div class="avviso avviso-errore" role="alert">{{ icona("attenzione") }}<div>{{ errore }}</div></div>
+    {% endif %}
+
+    {% if sviluppo %}
+    <div class="avviso avviso-info">
+        {{ icona("documento") }}
+        <div><strong>Modalità sviluppo.</strong> L'email non è partita: il codice è nel terminale in cui gira <code>app.py</code>.</div>
+    </div>
+    {% endif %}
+
+    <form method="POST" id="formCodice" class="entra" style="--r: 3">
+        <input type="hidden" name="email" value="{{ email }}">
+        <input type="hidden" name="codice" id="codice">
+        <div class="codice-caselle {{ 'sbagliato' if errore }}" role="group" aria-label="Codice di verifica di 6 cifre">
+            {% for i in range(6) %}
+            <input type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="{{ 'one-time-code' if i == 0 else 'off' }}"
+                   aria-label="Cifra {{ i + 1 }}" style="--i: {{ i }}" {{ 'autofocus' if i == 0 }}>
+            {% if i == 2 %}<span class="codice-trattino" aria-hidden="true"></span>{% endif %}
+            {% endfor %}
+        </div>
+        <p class="codice-scadenza tenue" id="scadenza" data-secondi="{{ secondi }}">
+            {% if secondi > 0 %}Il codice scade tra <strong class="num" id="tempo"></strong>{% else %}Nessun codice valido: chiedine uno nuovo qui sotto.{% endif %}
+        </p>
+        <button type="submit" class="btn btn-primario btn-largo" id="btnVerifica" disabled>Verifica e accedi</button>
+    </form>
+
+    <form method="POST" action="{{ url_for('nuovo_codice') }}" class="link-riga codice-nuovo entra" style="--r: 4">
+        <input type="hidden" name="email" value="{{ email }}">
+        <span class="tenue">Non è arrivato?</span>
+        <button type="submit" class="btn-testo">Invia un nuovo codice</button>
+    </form>
+
+<script>
+    const caselle = [...document.querySelectorAll(".codice-caselle input")];
+    const nascosto = document.getElementById("codice");
+    const bottone = document.getElementById("btnVerifica");
+    const form = document.getElementById("formCodice");
+
+    function aggiorna() {
+        const codice = caselle.map(c => c.value).join("");
+        nascosto.value = codice;
+        bottone.disabled = codice.length !== 6;
+        caselle.forEach(c => c.classList.toggle("piena", c.value !== ""));
+        // appena le 6 cifre sono complete invio da solo
+        if (codice.length === 6) {
+            document.querySelector(".codice-caselle").classList.add("completo");
+            setTimeout(() => form.requestSubmit(), 350);
+        }
+    }
+
+    caselle.forEach((casella, i) => {
+        casella.addEventListener("input", () => {
+            casella.value = casella.value.replace(/\D/g, "").slice(-1);
+            if (casella.value && i < 5) caselle[i + 1].focus();
+            aggiorna();
+        });
+        casella.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && !casella.value && i > 0) caselle[i - 1].focus();
+            if (e.key === "ArrowLeft" && i > 0) caselle[i - 1].focus();
+            if (e.key === "ArrowRight" && i < 5) caselle[i + 1].focus();
+        });
+        casella.addEventListener("focus", () => casella.select());
+        // se incollo "123456" lo distribuisco in tutte le caselle
+        casella.addEventListener("paste", (e) => {
+            const cifre = (e.clipboardData.getData("text").match(/\d/g) || []).slice(0, 6);
+            if (!cifre.length) return;
+            e.preventDefault();
+            cifre.forEach((c, j) => { if (caselle[j]) caselle[j].value = c; });
+            caselle[Math.min(cifre.length, 5)].focus();
+            aggiorna();
+        });
+    });
+
+    // conto alla rovescia della scadenza
+    let secondi = Number(document.getElementById("scadenza").dataset.secondi);
+    const tempo = document.getElementById("tempo");
+    function scrivi() {
+        if (!tempo) return;
+        if (secondi <= 0) {
+            document.getElementById("scadenza").textContent = "Il codice è scaduto: chiedine uno nuovo qui sotto.";
+            return;
+        }
+        tempo.textContent = Math.floor(secondi / 60) + ":" + String(secondi % 60).padStart(2, "0");
+        secondi--;
+        setTimeout(scrivi, 1000);
+    }
+    scrivi();
+</script>
+{% endblock %}

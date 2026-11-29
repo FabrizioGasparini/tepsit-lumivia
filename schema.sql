@@ -5,7 +5,7 @@
 USE fgasparini;
 
 -- Tabella già presente: gli studenti della scuola.
--- media_voti si aggiorna da sola quando lo studente ha dei voti nella tabella voti.
+-- media_voti non si scrive a mano: è sempre AVG(voto) dei suoi voti (NULL se non ne ha).
 CREATE TABLE IF NOT EXISTS studenti (
     id           INT AUTO_INCREMENT PRIMARY KEY,
     nome         VARCHAR(50),
@@ -31,13 +31,15 @@ CREATE TABLE IF NOT EXISTS utenti (
     creato        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) DEFAULT CHARSET=utf8mb4;
 
--- Link inviati per email (conferma account e reset password). Relazione 1:N con utenti.
--- Si salva solo l'hash SHA-256 del token: il token vero esiste solo nell'email.
+-- Codici di verifica e link di reset inviati per email. Relazione 1:N con utenti.
+-- Si salva solo l'hash SHA-256: il codice (o il token del link) esiste solo nell'email.
+--   tentativi: quante volte è stato inserito un codice sbagliato (al quinto il codice si cancella)
 CREATE TABLE IF NOT EXISTS token_email (
     token_hash CHAR(64) PRIMARY KEY,
     utente_id  INT NOT NULL,              -- -> utenti.id
     tipo       ENUM('attivazione', 'reset') NOT NULL,
-    scadenza   DATETIME NOT NULL
+    scadenza   DATETIME NOT NULL,
+    tentativi  INT NOT NULL DEFAULT 0
 ) DEFAULT CHARSET=utf8mb4;
 
 -- Foto degli studenti salvate come BLOB. Relazione 1:1 con studenti.
