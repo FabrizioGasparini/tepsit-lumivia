@@ -92,7 +92,14 @@ def registra(azione, dettaglio="", username=None):
 
 @app.context_processor
 def utente_nei_template():
-    return {"utente_corrente": utente_loggato()}
+    return {"utente_corrente": utente_loggato(), "versione": versione_file_statici()}
+
+
+def versione_file_statici():
+    # numero che cambia ogni volta che modifico CSS o JS: lo aggiungo al link (app.css?v=...)
+    # così il browser scarica il file nuovo invece di usare quello vecchio salvato in cache
+    cartella = os.path.join(app.root_path, "static")
+    return int(max(os.path.getmtime(os.path.join(cartella, f)) for f in ("css/app.css", "js/app.js")))
 
 
 @app.template_filter("data_it")

@@ -20,7 +20,7 @@
             <span class="voto-volante" style="--r: {{ loop.index0 }}; --p: {{ misura / 64 }}; top: {{ alto }}%; left: {{ sinistra }}%; font-size: {{ misura }}px">
                 <i class="{{ 'rosso' if rosso }}">{{ voto }}</i>
                 {% if voto == "8" %}{# il cerchio rosso della correzione #}
-                <svg class="cerchio-penna" viewBox="0 0 120 90" aria-hidden="true"><path pathLength="1" d="M70 8C38 2 8 20 10 46c2 26 36 38 64 34 30-4 44-22 38-42C106 18 84 6 56 10"/></svg>
+                <svg class="cerchio-penna" viewBox="0 0 120 90" aria-hidden="true"><path pathLength="1" fill="none" stroke="#FF8FA0" stroke-width="3" d="M70 8C38 2 8 20 10 46c2 26 36 38 64 34 30-4 44-22 38-42C106 18 84 6 56 10"/></svg>
                 {% endif %}
             </span>
             {% endfor %}
