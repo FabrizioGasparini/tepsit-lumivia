@@ -83,6 +83,15 @@ def invia_codice(destinatario, username, codice):
           f"{testo}\n\nCodice: {codice}")
 
 
+def invia_invito(destinatario, nome, username, link):
+    testo = (f"La scuola ti ha creato un account su Lumivia per vedere i tuoi voti. Il tuo username è <strong>{username}</strong>. "
+             "Apri il link e scegli la tua password: vale 7 giorni.")
+    invia(destinatario, "Il tuo account Lumivia è pronto",
+          html_email(f"Ciao {nome}!", testo, html_bottone("Crea la tua password", link)),
+          f"Ciao {nome}, la scuola ti ha creato un account su Lumivia. Username: {username}. "
+          f"Apri il link e scegli la tua password (vale 7 giorni).\n\nLink: {link}")
+
+
 def invia_reset(destinatario, username, link):
     testo = "Hai chiesto di cambiare password. Il link vale 60 minuti; se non sei stato tu ignora questa email."
     invia(destinatario, "Reimposta la password di Lumivia",

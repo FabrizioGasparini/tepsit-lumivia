@@ -17,3 +17,6 @@ Thumbs.db
 
 # email salvate in modalità sviluppo (contengono link personali)
 email_inviate/
+
+# dump del database con i dati veri (contiene anche gli hash delle password)
+lumivia.sql

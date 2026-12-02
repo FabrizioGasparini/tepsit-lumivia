@@ -24,6 +24,9 @@ app.secret_key = secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # foto al massimo di 5 MB
 
 DURATA_SESSIONE = 3600  # 1 ora
+TENTATIVI_LOGIN = 5     # password sbagliate prima del blocco
+BLOCCO_LOGIN = 5 * 60   # durata del blocco: 5 minuti
+login_sbagliati = {}    # username -> {"errori": ..., "bloccato_fino": ...}
 sessioni = {}           # token -> {"id_utente": ..., "scadenza": ...}
 dati_riepilogo = {}
 
@@ -112,6 +115,18 @@ def non_trovato(e):
     return render_template("errore.html", codice=404, messaggio="La pagina che cerchi non esiste."), 404
 
 
+@app.errorhandler(403)
+def vietato(e):
+    return render_template("errore.html", codice=403, messaggio=e.description), 403
+
+
+def solo_la_sua_scheda(id_studente):
+    # uno studente può vedere solo la sua scheda (quella con la sua stessa email)
+    utente = utente_loggato()
+    if utente["ruolo"] == "studente" and DB_tool.studente_per_email(utente["email"]) != id_studente:
+        abort(403, "Puoi vedere solo la tua scheda.")
+
+
 @app.errorhandler(413)
 def file_troppo_grande(e):
     flash("La foto è troppo grande: massimo 5 MB.", "errore")
@@ -160,6 +175,42 @@ def invia_codice(utente):
     mail_tool.invia_codice(utente["email"], utente["username"], codice)
 
 
+GIORNI_INVITO = 7  # il link dell'invito vale una settimana
+
+
+def username_libero(email):
+    # dall'email "marco.rossi@scuola.it" ricavo "marco.rossi" (o "marco.rossi2" se è già preso)
+    base = "".join(c for c in email.split("@")[0].lower() if c.isalnum() or c in "._-")[:26] or "studente"
+    username, n = base, 1
+    while DB_tool.leggi_utente_per_username(username):
+        n += 1
+        username = f"{base}{n}"
+    return username
+
+
+def invita_studente(studente):
+    # crea (se serve) l'account dello studente e gli manda il link per scegliere la password
+    utente = DB_tool.leggi_utente_per_email(studente["email"])
+    if utente and utente["attivo"]:
+        return f"{studente['nome']} ha già un account attivo ({utente['username']})."
+    if not utente:
+        # password casuale che nessuno conosce: quella vera la sceglie lo studente dal link
+        password_finta = hash_password(secrets.token_urlsafe(32))
+        id_utente = DB_tool.crea_utente(username_libero(studente["email"]), password_finta, "studente", studente["email"], False)
+        utente = DB_tool.leggi_utente(id_utente)
+
+    token = secrets.token_urlsafe(32)
+    DB_tool.salva_token(utente["id"], "invito", hash_token(token), GIORNI_INVITO * 24 * 60)
+    link = url_for("primo_accesso", token=token, _external=True)
+    try:
+        mail_tool.invia_invito(studente["email"], studente["nome"], utente["username"], link)
+    except mail_tool.ErroreMail as e:
+        print(e)
+        return "Non è stato possibile inviare l'email di invito, riprova."
+    registra("invito studente", f"{studente['nome']} {studente['cognome']} ({utente['username']})")
+    return None
+
+
 def invia_link_reset(utente):
     token = secrets.token_urlsafe(32)
     DB_tool.salva_token(utente["id"], "reset", hash_token(token), 60)
@@ -192,9 +243,25 @@ def login_post():
     username = dati.get("username", "").strip()
     password = dati.get("password", "")
 
+    # se questo username ha sbagliato troppe volte è bloccato per qualche minuto
+    stato = login_sbagliati.get(username.lower(), {"errori": 0, "bloccato_fino": 0})
+    if time.time() < stato["bloccato_fino"]:
+        minuti = int((stato["bloccato_fino"] - time.time()) // 60) + 1
+        return jsonify({"errore": f"Troppi tentativi sbagliati: riprova tra {minuti} minut{'o' if minuti == 1 else 'i'}."}), 429
+
     utente = DB_tool.leggi_utente_per_username(username)
     if not utente or not check_password_hash(utente["password_hash"], password):
-        return jsonify({"errore": "Credenziali errate"}), 401
+        # conto l'errore anche se l'username non esiste, così non si capisce quali esistono
+        stato["errori"] += 1
+        if stato["errori"] >= TENTATIVI_LOGIN:
+            stato = {"errori": 0, "bloccato_fino": time.time() + BLOCCO_LOGIN}
+            login_sbagliati[username.lower()] = stato
+            return jsonify({"errore": "Troppi tentativi sbagliati: account bloccato per 5 minuti."}), 429
+        login_sbagliati[username.lower()] = stato
+        rimasti = TENTATIVI_LOGIN - stato["errori"]
+        return jsonify({"errore": f"Credenziali errate. {rimasti} tentativ{'o' if rimasti == 1 else 'i'} prima del blocco."}), 401
+
+    login_sbagliati.pop(username.lower(), None)  # login riuscito: azzero il contatore
     if not utente["attivo"]:
         return jsonify({"errore": "Account non ancora attivato: inserisci il codice che ti abbiamo mandato via email.",
                         "reinvia": url_for("verifica", email=utente["email"])}), 403
@@ -226,7 +293,9 @@ def registrati():
         return render_template("registrati.html", errori=errori, username=username, email=email), 400
 
     # l'account nasce disattivato: si attiva con il codice che arriva via email
-    id_utente = DB_tool.crea_utente(username, hash_password(password), "utente", email, False)
+    # se l'email è quella di uno studente, l'account diventa "studente" e vedrà solo la sua scheda
+    ruolo = "studente" if DB_tool.studente_per_email(email) else "utente"
+    id_utente = DB_tool.crea_utente(username, hash_password(password), ruolo, email, False)
     try:
         invia_codice(DB_tool.leggi_utente(id_utente))
     except mail_tool.ErroreMail as e:
@@ -357,6 +426,31 @@ def reimposta_password(token):
     return redirect(url_for("login"))
 
 
+@app.route("/primo-accesso/<token>", methods=["GET", "POST"])
+def primo_accesso(token):
+    id_utente = DB_tool.utente_da_token(hash_token(token), "invito")
+    if not id_utente:
+        return pagina_messaggio("attenzione", "Invito non valido",
+                                "Il link è scaduto oppure è già stato usato. Chiedi alla scuola di mandarti un nuovo invito."), 400
+    utente = DB_tool.leggi_utente(id_utente)
+
+    if request.method == "GET":
+        return render_template("primo_accesso.html", utente=utente, errori=[])
+
+    password = request.form.get("password", "")
+    errori = controlla_password(password, request.form.get("conferma", ""))
+    if errori:
+        return render_template("primo_accesso.html", utente=utente, errori=errori), 400
+
+    # password scelta: attivo l'account e lo faccio entrare subito
+    DB_tool.elimina_token(hash_token(token))
+    DB_tool.aggiorna_password(id_utente, hash_password(password))
+    DB_tool.attiva_utente(id_utente)
+    registra("primo accesso", "password creata dall'invito", utente["username"])
+    flash(f"Benvenuto {utente['username']}! Da adesso entri con il tuo username e la password che hai scelto.", "ok")
+    return apri_sessione(redirect(url_for("dashboard")), id_utente)
+
+
 @app.route("/logout", methods=["POST"])
 def logout():
     sessioni.pop(request.cookies.get("token"), None)  # il token non vale più
@@ -386,6 +480,14 @@ def leggi_filtri():
 @app.route("/dashboard")
 @login_richiesto
 def dashboard():
+    utente = utente_loggato()
+    if utente["ruolo"] == "studente":
+        # lo studente non vede l'elenco: va direttamente alla sua scheda
+        mio_id = DB_tool.studente_per_email(utente["email"])
+        if not mio_id:
+            abort(403, "La tua email non corrisponde a nessuno studente: chiedi a un gestore di controllarla.")
+        return redirect(url_for("scheda_studente", id_studente=mio_id))
+
     filtri = leggi_filtri()
     stats = DB_tool.statistiche()
     return render_template(
@@ -403,6 +505,8 @@ def dashboard():
 @app.route("/dashboard/export.csv")
 @login_richiesto
 def esporta_csv():
+    if utente_loggato()["ruolo"] == "studente":
+        abort(403, "L'esportazione è riservata a docenti e gestori.")
     righe = DB_tool.cerca_studenti(**leggi_filtri())
 
     testo = io.StringIO()
@@ -430,22 +534,44 @@ def leggi_studente_o_404(id_studente):
 @app.route("/studenti/<int:id_studente>")
 @login_richiesto
 def scheda_studente(id_studente):
+    solo_la_sua_scheda(id_studente)
     studente = leggi_studente_o_404(id_studente)
 
     # raggruppo i voti per materia: {"Matematica": {"media": 7.5, "voti": [...]}, ...}
     materie_studente = {}
     for m in DB_tool.medie_per_materia(id_studente):
         materie_studente[m["materia"]] = {"media": m["media"], "voti": []}
-    for v in DB_tool.voti_studente(id_studente):
+    voti = DB_tool.voti_studente(id_studente)
+    for v in voti:
         materie_studente[v["materia"]]["voti"].append(v)
 
-    return render_template("studente.html", s=studente, materie_studente=materie_studente,
+    # punti dei grafici: stesso asse del tempo per tutte le materie, così si possono confrontare
+    periodo = None
+    if voti:
+        periodo = (min(v["data"] for v in voti), max(v["data"] for v in voti))
+        for m in materie_studente.values():
+            m["punti"] = punti_grafico(m["voti"], *periodo)
+
+    account = DB_tool.leggi_utente_per_email(studente["email"]) if utente_loggato()["ruolo"] == "admin" else None
+    return render_template("studente.html", s=studente, materie_studente=materie_studente, periodo=periodo, account=account,
                            materie=DB_tool.elenco_materie(), oggi=date.today().isoformat())
+
+
+def punti_grafico(voti, inizio, fine, larghezza=220, altezza=48, margine=6):
+    # trasforma (data, voto) in coordinate x, y dentro un SVG: x = tempo, y = voto da 2 (basso) a 10 (alto)
+    giorni = (fine - inizio).days
+    punti = []
+    for v in sorted(voti, key=lambda v: v["data"]):
+        x = larghezza / 2 if giorni == 0 else margine + (v["data"] - inizio).days / giorni * (larghezza - 2 * margine)
+        y = margine + (10 - max(float(v["voto"]), 2)) / 8 * (altezza - 2 * margine)
+        punti.append({"x": round(x, 1), "y": round(y, 1), "voto": v["voto"], "data": v["data"]})
+    return punti
 
 
 @app.route("/studenti/<int:id_studente>/foto")
 @login_richiesto
 def foto_studente(id_studente):
+    solo_la_sua_scheda(id_studente)
     foto = DB_tool.leggi_foto(id_studente)
     if not foto:
         abort(404)
@@ -470,6 +596,7 @@ def prepara_foto(file):
 def controlla_studente(form):
     valori = {campo: form.get(campo, "").strip() for campo in DB_tool.CAMPI_STUDENTE}
     valori["classe"] = valori["classe"].upper()
+    valori["invita"] = form.get("invita", "")   # così la spunta resta se ci sono errori
     errori = []
 
     for campo in ("nome", "cognome", "indirizzo"):
@@ -509,6 +636,12 @@ def salva_studente(studente=None):
     else:
         id_studente = DB_tool.crea_studente(dati)
         registra("nuovo studente", f"{dati['nome']} {dati['cognome']}")
+        if request.form.get("invita"):
+            errore = invita_studente(DB_tool.leggi_studente(id_studente))
+            if errore:
+                flash(errore, "errore")
+            else:
+                flash(f"Invito inviato a {dati['email']}.", "ok")
 
     if foto:
         DB_tool.salva_foto(id_studente, foto, "image/jpeg")
@@ -547,6 +680,18 @@ def elimina_studente(id_studente):
     registra("elimina studente", f"{studente['nome']} {studente['cognome']}")
     flash(f"{studente['nome']} {studente['cognome']} eliminato.", "ok")
     return redirect(url_for("dashboard"))
+
+
+@app.route("/studenti/<int:id_studente>/invita", methods=["POST"])
+@admin_richiesto
+def invita(id_studente):
+    studente = leggi_studente_o_404(id_studente)
+    errore = invita_studente(studente)
+    if errore:
+        flash(errore, "errore")
+    else:
+        flash(f"Invito inviato a {studente['email']}: al primo accesso sceglierà la sua password.", "ok")
+    return redirect(url_for("scheda_studente", id_studente=id_studente) + "#account")
 
 
 # ---------- voti e materie (solo admin) ----------
@@ -656,7 +801,7 @@ def cambia_ruolo(id_utente):
         abort(404)
     if id_utente == utente_loggato()["id"]:
         flash("Non puoi cambiare il tuo ruolo.", "errore")
-    elif ruolo in ("admin", "utente"):
+    elif ruolo in ("admin", "utente", "studente"):
         DB_tool.cambia_ruolo(id_utente, ruolo)
         registra("cambio ruolo", f"{utente['username']} → {ruolo}")
         flash("Ruolo aggiornato.", "ok")

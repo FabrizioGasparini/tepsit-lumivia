@@ -87,6 +87,13 @@
                 <input type="email" id="email" name="email" value="{{ valori.email }}" required maxlength="100"
                        placeholder="nome.cognome@scuola.it">
             </div>
+            {% if not studente %}
+            {# invito: crea l'account dello studente, che al primo accesso sceglierà la password #}
+            <label class="spunta" style="margin-top: 16px">
+                <input type="checkbox" name="invita" value="1" {{ 'checked' if valori.get('invita') }}>
+                Crea anche l'account e manda l'invito a questa email
+            </label>
+            {% endif %}
         </div>
 
         <div class="form-piede">

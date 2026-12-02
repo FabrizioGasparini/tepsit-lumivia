@@ -28,6 +28,11 @@ Gli utenti si registrano e attivano l'account tramite **email di conferma**; i *
 | **Credenziali non su GitHub** | Password del database e dell'email stanno solo nel file `.env`, che è nel `.gitignore`. Nella repo c'è solo `.env.example` con valori di esempio. |
 
 ### Funzionalità aggiuntive
+- **Ruolo studente**: chi si registra con l'email di uno studente vede solo la propria scheda, con voti e andamento. Il gestore può assegnare il ruolo anche a mano.
+- **Invito degli studenti**: il gestore crea l'account dello studente (dalla scheda o già quando aggiunge lo studente) e gli arriva un'email con un link valido 7 giorni; al primo accesso lo studente sceglie la sua password ed entra.
+- **Grafico dell'andamento** dei voti per ogni materia nella scheda dello studente (SVG generato dal server, animato).
+- **Stampa della scheda**: con il bottone Stampa (o Ctrl+P) esce una pagella pulita, senza menu e bottoni.
+- **Limite ai tentativi di login**: dopo 5 password sbagliate l'username è bloccato per 5 minuti.
 - **Voti per materia** (relazione N:M tra studenti e materie): i gestori aggiungono ed eliminano voti dalla scheda dello studente. La media non si scrive mai a mano: è sempre la media vera dei voti, calcolata dal database. Le materie si gestiscono dall'area gestori.
 - Pagina di verifica con **6 caselle animate**: avanzano da sole, accettano il codice incollato, si inviano appena è completo e mostrano il conto alla rovescia della scadenza. Dopo la verifica si entra subito.
 - Recupero **password dimenticata** via email, con disconnessione da tutti i dispositivi dopo il cambio.
@@ -107,5 +112,6 @@ Modelli completi e spiegazione nella **[documentazione](docs/DOCUMENTAZIONE.md)*
 | `/login`, `/registrati`, `/verifica`, `/verifica/nuovo-codice`, `/reinvia-conferma`, `/password-dimenticata`, `/reimposta-password/<token>` | tutti |
 | `/dashboard`, `/dashboard/export.csv`, `/studenti/<id>`, `/studenti/<id>/foto`, `/azienda`, `/form` | utenti loggati |
 | `/studenti/nuovo`, `/studenti/<id>/modifica`, `/studenti/<id>/elimina` | **gestori** |
-| `/studenti/<id>/voti`, `/voti/<id>/elimina`, `/materie`, `/materie/<id>/elimina` | **gestori** |
+| `/studenti/<id>/voti`, `/voti/<id>/elimina`, `/materie`, `/materie/<id>/elimina`, `/studenti/<id>/invita` | **gestori** |
+| `/primo-accesso/<token>` | studente invitato |
 | `/gestione`, `/utenti`, `/utenti/<id>/attiva`, `/utenti/<id>/ruolo`, `/utenti/<id>/elimina` | **gestori** |

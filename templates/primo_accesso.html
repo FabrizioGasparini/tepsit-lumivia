@@ -1,0 +1,38 @@
+{% extends "_accesso.html" %}
+{% from "_icone.html" import icona %}
+{# Primo accesso di uno studente invitato dal gestore: sceglie la sua password #}
+{% block titolo %}Crea la tua password · Lumivia{% endblock %}
+
+{% block lato_titolo %}Benvenuto su Lumivia.{% endblock %}
+{% block lato_testo %}La scuola ha creato il tuo account. Scegli una password e potrai vedere i tuoi voti e il loro andamento in ogni materia.{% endblock %}
+
+{% block modulo %}
+    <div class="esito-segno">{{ icona("cappello") }}</div>
+    <h1 class="entra" style="--r: 1">Crea la tua password</h1>
+    <p class="sotto entra" style="--r: 2">Il tuo username è <strong>{{ utente.username }}</strong>: ricordalo, ti servirà per entrare.</p>
+
+    {% if errori %}
+    <div class="avviso avviso-errore" role="alert">
+        {{ icona("attenzione") }}
+        <ul>{% for e in errori %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="POST" class="entra" style="--r: 3">
+        <input type="text" name="username" value="{{ utente.username }}" autocomplete="username" hidden>
+        <div class="campo">
+            <label for="password">Password</label>
+            <div class="campo-password">
+                <input type="password" id="password" name="password"
+                       autocomplete="new-password" required minlength="8" maxlength="128" autofocus>
+                <button type="button" class="icona-btn" data-mostra-password aria-label="Mostra password">{{ icona("occhio") }}</button>
+            </div>
+            <small class="tenue">Almeno 8 caratteri, con lettere e numeri.</small>
+        </div>
+        <div class="campo">
+            <label for="conferma">Ripeti la password</label>
+            <input type="password" id="conferma" name="conferma" autocomplete="new-password" required>
+        </div>
+        <button type="submit" class="btn btn-primario btn-largo">Crea la password ed entra</button>
+    </form>
+{% endblock %}

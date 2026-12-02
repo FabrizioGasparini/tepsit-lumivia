@@ -1,7 +1,7 @@
 # Lumivia: documentazione
 
 Lumivia è un gestionale web per gli studenti di una scuola, fatto in **Python con Flask** e **MySQL**.
-Chi si registra conferma l'account via email. I **gestori** possono modificare tutti i dati, gli **utenti base** possono solo consultarli.
+Chi si registra conferma l'account via email. I **gestori** possono modificare tutti i dati, gli **utenti base** possono solo consultarli, gli **studenti** vedono solo la propria scheda.
 
 ## 1. Architettura
 
@@ -22,9 +22,10 @@ Il browser chiama una rotta di `app.py`, che controlla chi è l'utente e cosa pu
 | Ruolo | Cosa può fare |
 |---|---|
 | **Utente base** (`utente`) | Vedere la dashboard, le schede degli studenti con foto e voti, esportare il CSV |
+| **Studente** (`studente`) | Vedere solo la propria scheda (voti, andamento, stampa). Viene assegnato da solo se ci si registra con l'email di uno studente, collegando `utenti.email` a `studenti.email` |
 | **Gestore** (`admin`) | In più: creare, modificare ed eliminare studenti, foto, voti e materie; attivare, promuovere ed eliminare utenti; vedere il registro attività in `/gestione` |
 
-I permessi sono controllati **sul server** con due decoratori, `login_richiesto` e `admin_richiesto`. Nascondere i bottoni non basta: se un utente base chiama a mano una rotta da gestore, viene rimandato alla dashboard.
+I permessi sono controllati **sul server** con due decoratori, `login_richiesto` e `admin_richiesto`, più la funzione `solo_la_sua_scheda` che risponde 403 se uno studente prova ad aprire la scheda (o la foto) di un altro. Nascondere i bottoni non basta: se un utente base chiama a mano una rotta da gestore, viene rimandato alla dashboard.
 
 ## 3. Sicurezza
 
@@ -32,6 +33,7 @@ I permessi sono controllati **sul server** con due decoratori, `login_richiesto`
 - **SQL injection:** tutte le query usano i parametri `%s` (`cursor.execute(sql, parametri)`). L'input dell'utente non viene mai incollato dentro la stringa SQL.
 - **Codice di verifica:** 6 cifre casuali generate con `secrets` (non con `random`, che è prevedibile). Nel database c'è solo l'hash SHA-256 di `id_utente:codice`: con l'id dentro, lo stesso codice di due utenti dà hash diversi. Vale 15 minuti, una volta sola, e dopo 5 tentativi sbagliati viene cancellato, così non si può provare a indovinarlo.
 - **Link di reset password:** token casuale (`secrets.token_urlsafe`), salvato come hash SHA-256, valido 60 minuti e una volta sola.
+- **Limite ai tentativi di login:** in un dizionario `login_sbagliati` l'app conta le password sbagliate per ogni username. Alla quinta l'username è bloccato per 5 minuti, anche con la password giusta. Il contatore vale anche per username che non esistono, così non si capisce quali esistono.
 - **Sessioni:** dopo il login il browser riceve un cookie `HttpOnly` con un token casuale, che scade dopo un'ora. Il logout lo cancella. Cambiando password o eliminando un utente si chiudono anche le sue sessioni.
 - **Credenziali:** la password del database e dell'email stanno nel file `.env`, che è nel `.gitignore`. Su GitHub c'è solo `.env.example`.
 - **Foto:** prima di salvarla, Pillow controlla che sia davvero un'immagine, la ridimensiona a massimo 600×600 e la converte in JPEG.
@@ -44,6 +46,15 @@ I permessi sono controllati **sul server** con due decoratori, `login_richiesto`
 4. Il server confronta l'hash. Se il codice è sbagliato aumenta `tentativi` e dice quanti ne restano; al quinto errore il codice viene cancellato.
 5. Se è giusto: l'account si attiva, il codice si cancella e l'utente entra subito nella dashboard.
 6. Da `/verifica` si può chiedere un nuovo codice: quello vecchio smette di valere.
+
+### Invito di uno studente da parte del gestore
+
+1. Il gestore, dalla scheda dello studente (riquadro "Account dello studente") o con la spunta nel modulo "nuovo studente", manda l'invito.
+2. L'app crea un account con ruolo `studente`, l'email dello studente, uno username ricavato dall'email (`marco.rossi`, oppure `marco.rossi2` se è già preso) e una password casuale che nessuno conosce. L'account è disattivato.
+3. Allo studente arriva un'email con il link `/primo-accesso/<token>` (token salvato come hash, tipo `invito`, valido 7 giorni, una volta sola).
+4. Aprendo il link sceglie la sua password: l'account si attiva e lo studente entra subito nella sua scheda.
+
+Il gestore può rimandare l'invito finché lo studente non ha scelto la password; il link vecchio smette di valere.
 
 Finché l'account non è attivo, il login risponde "Account non ancora attivato" e porta alla pagina di verifica.
 
@@ -77,8 +88,8 @@ Lo schema in forma testuale (chiave primaria sottolineata, *corsivo* = chiave es
 - FOTO_STUDENTI(<u>*studente_id*</u>, dati, mime, dimensione)
 - MATERIE(<u>id</u>, nome)
 - VOTI(<u>id</u>, *studente_id*, *materia_id*, voto, data)
-- UTENTI(<u>id</u>, username, email, password_hash, ruolo, attivo, creato)
-- TOKEN_EMAIL(<u>token_hash</u>, *utente_id*, tipo, scadenza, tentativi)
+- UTENTI(<u>id</u>, username, email, password_hash, ruolo, attivo, creato) — `ruolo` è `admin`, `utente` o `studente`
+- TOKEN_EMAIL(<u>token_hash</u>, *utente_id*, tipo, scadenza, tentativi) — `tipo` è `attivazione` (codice), `reset` o `invito`
 - LOG_ATTIVITA(<u>id</u>, *username*, azione, dettaglio, quando)
 
 I collegamenti tra le tabelle li mantiene il codice. Per esempio `elimina_studente` cancella anche la sua foto e i suoi voti, ed `elimina_utente` cancella anche i suoi token. Il file `schema.sql` contiene il `CREATE TABLE` di ogni tabella.
@@ -104,6 +115,10 @@ WHERE id = %s
 
 All'avvio `DB_tool.ricalcola_medie` fa la stessa cosa per tutti gli studenti, così la media è sempre quella vera dei voti. Se ci sono studenti senza voti, l'app propone di generarne alcuni di esempio, vicini alla media che avevano prima.
 
+### Il grafico dell'andamento
+
+Per ogni materia la scheda mostra un piccolo grafico SVG costruito dal server (`punti_grafico` in `app.py`): l'asse x è la data del voto, l'asse y il voto. Tutte le materie usano lo stesso intervallo di date, così i grafici si possono confrontare tra loro; la linea tratteggiata è il 6.
+
 ## 7. Pagine principali
 
 | Rotta | Chi | Cosa fa |
@@ -113,7 +128,7 @@ All'avvio `DB_tool.ricalcola_medie` fa la stessa cosa per tutti gli studenti, co
 | `/password-dimenticata`, `/reimposta-password/<token>` | tutti | Recupero password |
 | `/dashboard` | loggati | Elenco studenti con ricerca, filtri e statistiche |
 | `/dashboard/export.csv` | loggati | Esporta in CSV gli studenti filtrati |
-| `/studenti/<id>` | loggati | Scheda dello studente con foto e voti per materia |
+| `/studenti/<id>` | loggati (lo studente solo la sua) | Scheda con foto, voti per materia, grafico dell'andamento e bottone Stampa |
 | `/studenti/nuovo`, `/studenti/<id>/modifica`, `/studenti/<id>/elimina` | gestori | CRUD degli studenti e delle foto |
 | `/studenti/<id>/voti`, `/voti/<id>/elimina` | gestori | Aggiunge o elimina un voto |
 | `/gestione` | gestori | Area gestori: account in attesa, materie, registro attività |

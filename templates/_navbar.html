@@ -14,6 +14,8 @@
             {% set voci = [("dashboard", "Studenti"), ("azienda", "Azienda"), ("form", "Modulo")] %}
             {% if utente_corrente.ruolo == "admin" %}
                 {% set voci = voci + [("pannello_gestione", "Area gestori"), ("gestione_utenti", "Utenti")] %}
+            {% elif utente_corrente.ruolo == "studente" %}
+                {% set voci = [("dashboard", "La mia scheda"), ("azienda", "Azienda"), ("form", "Modulo")] %}
             {% endif %}
             <nav class="nav-wrap" aria-label="Navigazione principale">
                 <div class="nav">
@@ -71,7 +73,7 @@
                 {% if request.endpoint != "login" %}
                 <a class="btn btn-fantasma btn-piccolo" href="{{ url_for('login') }}">Accedi</a>
                 {% endif %}
-                {% if request.endpoint not in ("registrati", "verifica") %}
+                {% if request.endpoint not in ("registrati", "verifica", "primo_accesso") %}
                 <a class="btn btn-primario btn-piccolo" href="{{ url_for('registrati') }}">Crea un account</a>
                 {% endif %}
             </div>

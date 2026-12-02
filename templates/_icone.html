@@ -2,6 +2,8 @@
 {% macro icona(nome, classe="") -%}
 <svg class="icona {{ classe }}" viewBox="0 0 24 24" aria-hidden="true">
 {%- if nome == "cerca" -%}<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+{%- elif nome == "stampa" -%}<path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/>
+{%- elif nome == "cappello" -%}<path d="m2 9 10-5 10 5-10 5L2 9z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/>
 {%- elif nome == "piu" -%}<path d="M12 5v14M5 12h14"/>
 {%- elif nome == "scarica" -%}<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>
 {%- elif nome == "matita" -%}<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>

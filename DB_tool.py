@@ -44,7 +44,7 @@ def crea_tabelle():
             username VARCHAR(30) NOT NULL UNIQUE,
             email VARCHAR(100) NULL UNIQUE,
             password_hash VARCHAR(255) NOT NULL,
-            ruolo ENUM('admin', 'utente') NOT NULL DEFAULT 'utente',
+            ruolo ENUM('admin', 'utente', 'studente') NOT NULL DEFAULT 'utente',
             attivo TINYINT(1) NOT NULL DEFAULT 0,
             creato TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) DEFAULT CHARSET=utf8mb4
@@ -53,16 +53,22 @@ def crea_tabelle():
     if not leggi("SHOW COLUMNS FROM utenti LIKE 'email'"):
         scrivi("ALTER TABLE utenti ADD COLUMN email VARCHAR(100) NULL UNIQUE AFTER username")
         scrivi("ALTER TABLE utenti ADD COLUMN attivo TINYINT(1) NOT NULL DEFAULT 1 AFTER ruolo")
+    # il ruolo "studente" è arrivato dopo: se manca lo aggiungo all'ENUM
+    if "studente" not in leggi("SHOW COLUMNS FROM utenti LIKE 'ruolo'")[0]["Type"]:
+        scrivi("ALTER TABLE utenti MODIFY ruolo ENUM('admin', 'utente', 'studente') NOT NULL DEFAULT 'utente'")
 
     scrivi("""
         CREATE TABLE IF NOT EXISTS token_email (
             token_hash CHAR(64) PRIMARY KEY,
             utente_id INT NOT NULL,
-            tipo ENUM('attivazione', 'reset') NOT NULL,
+            tipo ENUM('attivazione', 'reset', 'invito') NOT NULL,
             scadenza DATETIME NOT NULL,
             tentativi INT NOT NULL DEFAULT 0
         ) DEFAULT CHARSET=utf8mb4
     """)
+    # l'invito degli studenti è arrivato dopo: se manca lo aggiungo all'ENUM
+    if "invito" not in leggi("SHOW COLUMNS FROM token_email LIKE 'tipo'")[0]["Type"]:
+        scrivi("ALTER TABLE token_email MODIFY tipo ENUM('attivazione', 'reset', 'invito') NOT NULL")
     # la versione con i link non aveva il contatore dei tentativi
     if not leggi("SHOW COLUMNS FROM token_email LIKE 'tentativi'"):
         scrivi("ALTER TABLE token_email ADD COLUMN tentativi INT NOT NULL DEFAULT 0")
@@ -173,6 +179,12 @@ def statistiche():
         {"etichetta": "8 e oltre", "da": 8, "a": None, "n": stats["otto"] or 0, "tono": "otto"},
     ]
     return stats
+
+
+def studente_per_email(email):
+    # serve al ruolo "studente": collega l'account alla sua scheda tramite l'email
+    righe = leggi("SELECT id FROM studenti WHERE email = %s LIMIT 1", (email,))
+    return righe[0]["id"] if righe else None
 
 
 def crea_studente(dati):

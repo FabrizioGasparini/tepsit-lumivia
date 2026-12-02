@@ -4,7 +4,19 @@
 
 {% block corpo %}
 <main class="contenitore stretto">
-    <a class="indietro entra" href="{{ url_for('dashboard') }}">{{ icona("indietro") }} Tutti gli studenti</a>
+    <div class="scheda-barra entra">
+        {% if utente_corrente.ruolo != "studente" %}
+        <a class="indietro" href="{{ url_for('dashboard') }}">{{ icona("indietro") }} Tutti gli studenti</a>
+        {% else %}
+        <span class="tenue">La tua scheda</span>
+        {% endif %}
+        <button class="btn btn-fantasma btn-piccolo no-stampa" type="button" onclick="window.print()">{{ icona("stampa") }} Stampa</button>
+    </div>
+
+    {# intestazione che compare solo sul foglio stampato #}
+    <div class="solo-stampa stampa-testa">
+        <strong>Lumivia</strong> · Scheda dello studente · stampata il {{ oggi|data_it }}
+    </div>
 
     <article class="scheda">
         <div class="scheda-foto entra" style="--r: 1">
@@ -65,12 +77,12 @@
     <section class="pannello voti-pannello entra" style="--r: 6" id="voti">
         <div class="risultati-testa">
             <h2>Voti per materia</h2>
-            {% if materie_studente %}<span class="tenue">la media generale si calcola da questi voti</span>{% endif %}
+            {% if periodo %}<span class="tenue">dal {{ periodo[0]|data_it }} al {{ periodo[1]|data_it }}</span>{% endif %}
         </div>
         {% if materie_studente %}
         <div class="tabella-wrap">
             <table class="tabella">
-                <thead><tr><th>Materia</th><th>Voti</th><th class="destra">Media</th></tr></thead>
+                <thead><tr><th>Materia</th><th>Voti</th><th class="nascondi-mobile">Andamento</th><th class="destra">Media</th></tr></thead>
                 <tbody>
                     {% for nome, m in materie_studente.items() %}
                     <tr class="riga" style="--i: {{ loop.index0 }}">
@@ -89,12 +101,28 @@
                             </span>
                             {% endfor %}
                         </td>
+                        <td class="nascondi-mobile">
+                            {# grafico: x = data del voto, y = voto; la linea tratteggiata è il 6 #}
+                            <svg class="andamento" viewBox="0 0 220 48" role="img"
+                                 aria-label="Andamento dei voti di {{ nome }}: {% for p in m.punti %}{{ '%g'|format(p.voto) }}{{ ', ' if not loop.last }}{% endfor %}">
+                                <line class="andamento-sei" x1="0" x2="220" y1="24" y2="24"/>
+                                {% if m.punti|length > 1 %}
+                                <polyline class="andamento-linea" points="{% for p in m.punti %}{{ p.x }},{{ p.y }} {% endfor %}"/>
+                                {% endif %}
+                                {% for p in m.punti %}
+                                <circle class="andamento-punto" cx="{{ p.x }}" cy="{{ p.y }}" r="3.2" style="--i: {{ loop.index0 }}">
+                                    <title>{{ "%g"|format(p.voto)|replace(".", ",") }} il {{ p.data|data_it }}</title>
+                                </circle>
+                                {% endfor %}
+                            </svg>
+                        </td>
                         <td class="destra"><span class="voto {{ 'insuff' if m.media < 6 else ('ottimo' if m.media >= 8 else '') }}">{{ "%.2f"|format(m.media)|replace(".", ",") }}</span></td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        <p class="andamento-legenda tenue nascondi-mobile">Nel grafico ogni punto è un voto, in ordine di data; la linea tratteggiata è il 6. Passa sopra un punto per vedere voto e data.</p>
         {% else %}
         <div class="vuoto">{{ icona("attivita") }}<strong>Nessun voto registrato</strong>
             {% if utente_corrente.ruolo == "admin" %}Aggiungi il primo voto qui sotto.{% else %}I voti compariranno qui quando un gestore li inserirà.{% endif %}</div>
@@ -122,7 +150,27 @@
     </section>
 
     {% if utente_corrente.ruolo == "admin" %}
-    <div class="azioni scheda-azioni entra" style="--r: 7">
+    {# account dello studente: collegato tramite l'email #}
+    <section class="pannello account-studente entra" style="--r: 7" id="account">
+        <span class="ruolo-segno">{{ icona("cappello") }}</span>
+        <div>
+            <strong>Account dello studente</strong>
+            <p class="tenue">
+                {% if not account %}Nessun account: con l'invito lo studente riceve un link a {{ s.email }} e sceglie la sua password.
+                {% elif account.attivo %}Attivo con username <strong>{{ account.username }}</strong>.
+                {% else %}Invitato come <strong>{{ account.username }}</strong>, in attesa che scelga la password.{% endif %}
+            </p>
+        </div>
+        {% if not account or not account.attivo %}
+        <form method="POST" action="{{ url_for('invita', id_studente=s.id) }}">
+            <button class="btn btn-piccolo {{ 'btn-primario' if not account else 'btn-fantasma' }}" type="submit">
+                {{ icona("busta") }} {{ "Invita lo studente" if not account else "Manda di nuovo l'invito" }}
+            </button>
+        </form>
+        {% endif %}
+    </section>
+
+    <div class="azioni scheda-azioni entra" style="--r: 8">
         <a class="btn btn-primario" href="{{ url_for('modifica_studente', id_studente=s.id) }}">{{ icona("matita") }} Modifica</a>
         <form method="POST" action="{{ url_for('elimina_studente', id_studente=s.id) }}"
               data-conferma="{{ s.nome }} {{ s.cognome }} con la sua foto e i suoi voti verranno eliminati definitivamente."

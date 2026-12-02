@@ -28,10 +28,10 @@
         <div class="errore-codice" aria-hidden="true">
             {% for c in codice|string %}<span style="--r: {{ loop.index0 }}">{{ c }}</span>{% endfor %}
         </div>
-        <h1 class="entra" style="--r: 4">{% if codice == 503 %}Il database non risponde{% else %}Pagina non trovata{% endif %}</h1>
+        <h1 class="entra" style="--r: 4">{% if codice == 503 %}Il database non risponde{% elif codice == 403 %}Accesso non consentito{% else %}Pagina non trovata{% endif %}</h1>
         <p class="entra" style="--r: 5">{{ messaggio }}</p>
         <div class="azioni entra" style="--r: 6">
-            <a class="btn btn-primario" href="{{ url_for('dashboard') }}">{{ icona("indietro") }} Torna agli studenti</a>
+            <a class="btn btn-primario" href="{{ url_for('dashboard') }}">{{ icona("indietro") }} {{ "Torna alla tua scheda" if utente_corrente and utente_corrente.ruolo == "studente" else "Torna agli studenti" }}</a>
         </div>
     </div>
 </main>

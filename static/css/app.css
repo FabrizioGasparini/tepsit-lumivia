@@ -1107,6 +1107,35 @@ tr:hover .azioni-riga, .azioni-riga:focus-within { opacity: 1; }
 }
 .media-auto strong { color: var(--blu); font-variant-numeric: tabular-nums; }
 
+/* account dello studente (scheda, solo gestori) */
+.account-studente { display: flex; align-items: center; gap: 14px; margin-top: 20px; padding: 16px 20px; }
+.account-studente > div { flex: 1; }
+.account-studente p { font-size: 14px; margin-top: 2px; }
+.account-studente form { margin: 0; }
+@media (max-width: 600px) { .account-studente { flex-wrap: wrap; } .account-studente form { width: 100%; } }
+
+/* barra in cima alla scheda: torna indietro + stampa */
+.scheda-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.scheda-barra .indietro { margin-bottom: 0; }
+.solo-stampa { display: none; }
+
+/* grafico dell'andamento dei voti, uno per materia */
+.andamento { display: block; width: 220px; height: 48px; overflow: visible; }
+.andamento-sei { stroke: var(--linea); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.andamento-linea {
+    fill: none; stroke: var(--blu); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+    stroke-dasharray: 400; stroke-dashoffset: 400;
+    animation: disegna 1.1s var(--esci) 0.4s forwards;
+}
+.andamento-punto {
+    fill: var(--superficie); stroke: var(--blu); stroke-width: 2;
+    animation: entra 0.4s var(--molla) both; animation-delay: calc(var(--i) * 70ms + 0.5s);
+    transition: r 0.15s;
+}
+.andamento-punto:hover { r: 5; fill: var(--blu); }
+@keyframes disegna { to { stroke-dashoffset: 0; } }
+.andamento-legenda { padding: 10px 20px 14px; font-size: 13px; border-top: 1px solid var(--linea-2); }
+
 /* voti per materia (scheda studente) */
 .voti-pannello { margin-top: 20px; overflow: hidden; }
 .voti-pannello h2, .materie-pannello h2 { font-size: 16px; margin: 0; }
@@ -1210,7 +1239,7 @@ tr:hover .azioni-riga, .azioni-riga:focus-within { opacity: 1; }
 /* --------------------------------------------------------------------------
    17. Utenti e area gestori
    -------------------------------------------------------------------------- */
-.ruoli { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.ruoli { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
 .ruolo { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; border: 1px solid var(--linea); border-radius: var(--r-l); background: var(--superficie); }
 .ruolo p { font-size: 14px; color: var(--tenue); margin-top: 2px; }
 .ruolo-segno { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; border-radius: 11px; background: var(--superficie-2); color: var(--inchiostro-2); }
@@ -1550,4 +1579,31 @@ fieldset.segmenti { border: 0; padding: 0; margin: 0 0 22px; }
 /* su schermi stretti, se ci sono sia "Accedi" sia "Crea un account", tengo solo "Accedi" */
 @media (max-width: 420px) {
     .barra-dx .btn-fantasma.btn-piccolo + .btn-primario { display: none; }
+}
+
+
+/* ---------- stampa della scheda studente (Ctrl+P) ---------- */
+@media print {
+    :root, :root[data-tema="scuro"] {
+        --bg: #fff; --superficie: #fff; --superficie-2: #f6f7f9;
+        --inchiostro: #111; --inchiostro-2: #333; --tenue: #555;
+        --linea: #ccc; --linea-2: #ddd;
+        color-scheme: light;
+    }
+    @page { margin: 14mm; }
+    body { background: #fff !important; }
+    .barra, .toasts, .no-stampa, .indietro, .voti-form, .scheda-azioni, .account-studente,
+    .voto-chip form, .andamento-legenda { display: none !important; }
+    .solo-stampa { display: block; }
+    .stampa-testa { margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #ccc; font-size: 12px; color: #555; }
+    /* niente animazioni sul foglio: tutto visibile e fermo */
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .entra, .riga, .andamento-punto { opacity: 1 !important; transform: none !important; }
+    .andamento-linea { stroke-dashoffset: 0; }
+    .pannello { box-shadow: none; break-inside: avoid; }
+    .contenitore { max-width: none; padding: 0; }
+    .scheda-barra { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    /* i colori di sfondo dei voti vanno stampati */
+    .voto, .voto-chip, .badge, .righello-pieno { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
