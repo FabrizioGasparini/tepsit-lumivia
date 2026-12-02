@@ -51,7 +51,7 @@
                 <span class="righello-soglia" style="left: 60%"></span>
             </div>
             <div class="righello-scala num" aria-hidden="true">
-                {% for n in range(0, 11) %}<span>{{ n }}</span>{% endfor %}
+                {% for n in range(0, 11) %}<span style="--n: {{ n }}">{{ n }}</span>{% endfor %}
             </div>
             <p class="tenue">
                 {% if m >= 8 %}Tra le medie più alte della scuola.
@@ -77,7 +77,7 @@
     <section class="pannello voti-pannello entra" style="--r: 6" id="voti">
         <div class="risultati-testa">
             <h2>Voti per materia</h2>
-            {% if periodo %}<span class="tenue">dal {{ periodo[0]|data_it }} al {{ periodo[1]|data_it }}</span>{% endif %}
+            {% if periodo %}<span class="tenue periodo">dal {{ periodo[0]|data_it }} al {{ periodo[1]|data_it }}</span>{% endif %}
         </div>
         {% if materie_studente %}
         <div class="tabella-wrap">

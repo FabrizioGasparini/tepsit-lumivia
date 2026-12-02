@@ -3,33 +3,50 @@
 {% block titolo %}Accedi · Lumivia{% endblock %}
 
 {% block modulo %}
-    <h1 class="entra">Bentornato</h1>
-    <p class="sotto entra" style="--r: 1">Accedi per consultare gli studenti della scuola.</p>
+    {# il saluto cambia con l'ora e, se ti ricordiamo, con il tuo nome (lo scrive il JavaScript qui sotto) #}
+    <p class="saluto-ora entra" id="saluto-ora">Ciao</p>
+    <h1 class="entra saluto" style="--r: 1" id="saluto">Bentornato</h1>
+    <p class="sotto entra" style="--r: 2">Accedi per consultare studenti, voti e medie.</p>
 
     <div id="errore" class="avviso avviso-errore" role="alert" hidden>
         {{ icona("attenzione") }}<div id="errore-testo"></div>
     </div>
 
-    <form id="loginForm" class="entra" style="--r: 2" novalidate>
+    <form id="loginForm" class="login-form entra" style="--r: 3" novalidate>
         <div class="campo">
             <label for="username">Username</label>
-            <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+            <div class="campo-icona login-utente">
+                <span class="login-avatar" id="avatar" aria-hidden="true">{{ icona("persona") }}<b></b></span>
+                <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none"
+                       spellcheck="false" required autofocus placeholder="es. marco.rossi">
+            </div>
         </div>
         <div class="campo">
             <label for="password">Password</label>
-            <div class="campo-password">
-                <input type="password" id="password" name="password" autocomplete="current-password" required>
+            <div class="campo-icona campo-password">
+                {{ icona("lucchetto") }}
+                <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="••••••••">
                 <button type="button" class="icona-btn" data-mostra-password aria-label="Mostra password">{{ icona("occhio") }}</button>
             </div>
+            <p class="maiuscole" id="maiuscole" hidden>{{ icona("attenzione") }} Il blocco maiuscole è attivo</p>
         </div>
-        <button type="submit" id="btn" class="btn btn-primario btn-largo">Accedi</button>
+
+        <div class="login-opzioni">
+            <label class="spunta" title="Salviamo solo il tuo username su questo browser, mai la password"><input type="checkbox" id="ricordami" checked> Ricordami</label>
+            <a href="{{ url_for('password_dimenticata') }}">Password dimenticata?</a>
+        </div>
+
+        <button type="submit" id="btn" class="btn btn-primario btn-largo btn-login">
+            <span class="btn-etichetta">Accedi</span>
+            <span class="btn-freccia">{{ icona("freccia") }}</span>
+            <span class="btn-ok" aria-hidden="true">{{ icona("spunta") }}</span>
+        </button>
     </form>
 
-    <div class="link-riga entra" style="--r: 3">
-        <a href="{{ url_for('password_dimenticata') }}">Password dimenticata?</a>
-        <a href="{{ url_for('reinvia_conferma') }}">Non hai ricevuto il codice?</a>
+    <div class="accesso-piede doppio entra" style="--r: 4">
+        <span>Non hai un account? <a href="{{ url_for('registrati') }}">Registrati</a></span>
+        <a class="piede-tenue" href="{{ url_for('reinvia_conferma') }}">Ti sei registrato ma non hai il codice?</a>
     </div>
-    <p class="accesso-piede entra" style="--r: 4">Non hai un account? <a href="{{ url_for('registrati') }}">Registrati</a></p>
 {% endblock %}
 
 {% block script %}
@@ -38,25 +55,84 @@
     const boxErrore = document.getElementById("errore");
     const testoErrore = document.getElementById("errore-testo");
     const btn = document.getElementById("btn");
+    const testoBtn = btn.querySelector(".btn-etichetta");
+    const avatar = document.getElementById("avatar");
+    const ricordami = document.getElementById("ricordami");
+
+    // ---- saluto in base all'ora, e nome se l'utente aveva scelto "ricordami" ----
+    const ora = new Date().getHours();
+    document.getElementById("saluto-ora").textContent =
+        ora < 5 ? "Ancora sveglio?" : ora < 13 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera";
+    let ricordato = null;
+    try { ricordato = localStorage.getItem("lumivia-utente"); } catch (e) {}
+    if (ricordato) {
+        form.username.value = ricordato;
+        document.getElementById("saluto").textContent = "Bentornato, " + ricordato;
+        form.password.focus();
+    }
+
+    // ---- l'icona dell'username diventa l'iniziale di chi sta scrivendo ----
+    function aggiornaAvatar() {
+        const lettera = form.username.value.trim().charAt(0).toUpperCase();
+        avatar.querySelector("b").textContent = lettera;
+        avatar.classList.toggle("con-lettera", !!lettera);
+    }
+    form.username.addEventListener("input", aggiornaAvatar);
+    aggiornaAvatar();
+
+    // ---- avviso blocco maiuscole ----
+    const avvisoMaiuscole = document.getElementById("maiuscole");
+    ["keydown", "keyup"].forEach(t => form.password.addEventListener(t, e => {
+        if (e.getModifierState) avvisoMaiuscole.hidden = !e.getModifierState("CapsLock");
+    }));
 
     function mostraErrore(msg, link) {
         testoErrore.textContent = msg;
         if (link) {
-            // account non attivato: offro il reinvio dell'email
             const a = document.createElement("a");
             a.href = link;
             a.textContent = " Inserisci il codice";
             testoErrore.append(a);
         }
         boxErrore.hidden = false;
-        boxErrore.style.animation = "none";
-        void boxErrore.offsetWidth;          // riavvia l'animazione di "scossa"
-        boxErrore.style.animation = "";
+        // riavvio le animazioni di "scossa" del messaggio e del modulo
+        [boxErrore, form].forEach(el => { el.classList.remove("scuoti"); void el.offsetWidth; el.classList.add("scuoti"); });
+        form.classList.add("sbagliato");
+    }
+    form.addEventListener("input", () => form.classList.remove("sbagliato"));
+
+    // ---- blocco dopo troppi tentativi: conto alla rovescia sul bottone ----
+    function attendi(secondi) {
+        btn.disabled = true;
+        const tic = () => {
+            if (secondi <= 0) { btn.disabled = false; testoBtn.textContent = "Accedi"; return; }
+            testoBtn.textContent = "Riprova tra " + Math.floor(secondi / 60) + ":" + String(secondi % 60).padStart(2, "0");
+            secondi--;
+            setTimeout(tic, 1000);
+        };
+        tic();
+    }
+
+    // ---- accesso riuscito: spunta verde e il pannello blu si allarga su tutto lo schermo ----
+    function successo(destinazione) {
+        btn.removeAttribute("aria-busy");
+        btn.classList.add("riuscito");
+        testoBtn.textContent = "Fatto";
+        const lato = document.querySelector(".accesso-lato");
+        const ridotto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!lato || ridotto) { window.location.href = destinazione; return; }
+        const r = lato.getBoundingClientRect();
+        const velo = document.createElement("div");
+        velo.className = "velo-accesso";
+        Object.assign(velo.style, { top: r.top + "px", left: r.left + "px", width: r.width + "px", height: r.height + "px" });
+        document.body.append(velo);
+        setTimeout(() => velo.classList.add("pieno"), 380);
+        setTimeout(() => { window.location.href = destinazione; }, 950);
     }
 
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (!form.username.value || !form.password.value) {
+        if (!form.username.value.trim() || !form.password.value) {
             mostraErrore("Inserisci username e password.");
             return;
         }
@@ -66,22 +142,28 @@
             const res = await fetch("{{ url_for('login_post') }}", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ username: form.username.value, password: form.password.value })
+                body: JSON.stringify({ username: form.username.value.trim(), password: form.password.value })
             });
             const dati = await res.json();
+            btn.removeAttribute("aria-busy");
 
             if (res.ok) {
-                // il token è già salvato nel cookie dal server
-                window.location.href = dati.redirect;
+                // il token è già nel cookie: ricordo solo l'username, mai la password
+                try {
+                    if (ricordami.checked) localStorage.setItem("lumivia-utente", form.username.value.trim());
+                    else localStorage.removeItem("lumivia-utente");
+                } catch (e) {}
+                successo(dati.redirect);
                 return;
             }
             mostraErrore(dati.errore || "Accesso non riuscito.", dati.reinvia);
+            if (res.status === 429 && dati.attesa) attendi(dati.attesa);
             form.password.value = "";
             form.password.focus();
         } catch (err) {
+            btn.removeAttribute("aria-busy");
             mostraErrore("Il server non risponde. Controlla che app.py sia avviato.");
         }
-        btn.removeAttribute("aria-busy");
     });
 </script>
 {% endblock %}

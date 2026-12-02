@@ -11,17 +11,69 @@
             <path class="ml-l" pathLength="1" d="M11.2 7.6C11.4 12.4 10.9 16.8 10.9 20.6C10.9 22.9 12.1 23.9 14.2 23.6C17 23.2 19.9 22.7 23.6 21.6"/>
             <path class="ml-scintilla" d="M22.4 5.6C22.8 8.3 23.6 9.1 26.3 9.5C23.6 9.9 22.8 10.7 22.4 13.4C22 10.7 21.2 9.9 18.5 9.5C21.2 9.1 22 8.3 22.4 5.6Z"/>
         </svg>
-        <div class="voti-volanti">
+        {# voti che galleggiano nella metà alta (così non coprono mai il titolo) e seguono il mouse #}
+        <div class="voti-volanti" id="voti-volanti">
             {% for voto, alto, sinistra, misura, rosso in [
-                ("8", 14, 62, 64, false), ("7½", 30, 22, 44, false), ("9", 9, 30, 36, false),
-                ("5", 42, 78, 40, true), ("10", 22, 84, 30, false), ("6+", 54, 44, 52, false),
-                ("8-", 64, 14, 30, false), ("7", 36, 54, 26, false)] %}
-            <span class="{{ 'rosso' if rosso }}" style="--r: {{ loop.index0 }}; top: {{ alto }}%; left: {{ sinistra }}%; font-size: {{ misura }}px">{{ voto }}</span>
+                ("8", 12, 60, 64, false), ("7½", 26, 20, 44, false), ("9", 6, 28, 36, false),
+                ("5", 36, 76, 40, true), ("10", 17, 84, 30, false), ("6+", 40, 40, 52, false),
+                ("8-", 44, 12, 30, false), ("7", 30, 52, 26, false)] %}
+            <span class="voto-volante" style="--r: {{ loop.index0 }}; --p: {{ misura / 64 }}; top: {{ alto }}%; left: {{ sinistra }}%; font-size: {{ misura }}px">
+                <i class="{{ 'rosso' if rosso }}">{{ voto }}</i>
+                {% if voto == "8" %}{# il cerchio rosso della correzione #}
+                <svg class="cerchio-penna" viewBox="0 0 120 90" aria-hidden="true"><path pathLength="1" d="M70 8C38 2 8 20 10 46c2 26 36 38 64 34 30-4 44-22 38-42C106 18 84 6 56 10"/></svg>
+                {% endif %}
+            </span>
             {% endfor %}
         </div>
         <h2 class="entra" style="--r: 3">{% block lato_titolo %}Il registro della classe, finalmente in ordine.{% endblock %}</h2>
         <p class="entra" style="--r: 4">{% block lato_testo %}Studenti, medie e foto in un unico posto. I gestori aggiornano i dati, gli altri li consultano.{% endblock %}</p>
     </aside>
+    <script>
+        // Il testo del pannello blu viene "scritto" sulle righe del quaderno:
+        // misuro dove cadono le righe di base del testo e sposto le righe del quaderno lì sotto.
+        (function () {
+            const lato = document.querySelector(".accesso-lato");
+            const titolo = lato.querySelector("h2"), testo = lato.querySelector("p");
+
+            function lineaDiBase(el, allaFine) {
+                // un segnaposto alto zero sulla linea di base: la sua posizione è la riga su cui "poggia" il testo
+                const m = document.createElement("span");
+                m.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+                allaFine ? el.append(m) : el.prepend(m);
+                const y = m.offsetTop;
+                m.remove();
+                return y;
+            }
+
+            function allinea() {
+                const riga = parseFloat(getComputedStyle(lato).getPropertyValue("--riga"));
+                const testoVisibile = getComputedStyle(testo).display !== "none";
+                testo.style.marginTop = "0px";
+                if (testoVisibile) {
+                    // il paragrafo parte esattamente una riga sotto l'ultima riga del titolo
+                    const distanza = lineaDiBase(testo, false) - lineaDiBase(titolo, true);
+                    testo.style.marginTop = (((riga - distanza) % riga) + riga) % riga + "px";
+                }
+                const ultima = lineaDiBase(testoVisibile ? testo : titolo, true) + 4;
+                lato.style.setProperty("--righe-y", (((ultima - riga) % riga) + riga) % riga + "px");
+            }
+
+            // i voti si spostano un po' con il mouse: i più grandi (più "vicini") si muovono di più
+            const voti = document.getElementById("voti-volanti");
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                lato.addEventListener("pointermove", (e) => {
+                    const r = lato.getBoundingClientRect();
+                    voti.style.setProperty("--mx", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+                    voti.style.setProperty("--my", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+                });
+                lato.addEventListener("pointerleave", () => { voti.style.setProperty("--mx", 0); voti.style.setProperty("--my", 0); });
+            }
+
+            allinea();
+            if (document.fonts) document.fonts.ready.then(allinea);
+            addEventListener("resize", allinea);
+        })();
+    </script>
 
     <div class="accesso-form">
         <div class="accesso-form-dentro">

@@ -97,7 +97,7 @@
                 {% for i in indirizzi %}<option value="{{ i }}" {% if filtri.indirizzo == i %}selected{% endif %}>{{ i }}</option>{% endfor %}
             </select>
         </div>
-        <div class="campo">
+        <div class="campo campo-media">
             <label class="sr" for="media_min">Media minima</label>
             <input type="number" id="media_min" name="media_min" min="0" max="10" step="0.5" placeholder="Media minima"
                    value="{{ filtri.media_min if filtri.media_min is not none else '' }}">

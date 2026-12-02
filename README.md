@@ -28,6 +28,7 @@ Gli utenti si registrano e attivano l'account tramite **email di conferma**; i *
 | **Credenziali non su GitHub** | Password del database e dell'email stanno solo nel file `.env`, che è nel `.gitignore`. Nella repo c'è solo `.env.example` con valori di esempio. |
 
 ### Funzionalità aggiuntive
+- **Login curato**: saluto in base all'ora, "Ricordami" (salva solo l'username nel browser, mai la password), avviso del blocco maiuscole, iniziale dell'utente che compare mentre scrivi, conto alla rovescia sul bottone quando l'account è bloccato e animazione di ingresso. Il testo del pannello blu è allineato alle righe del quaderno da un piccolo script.
 - **Ruolo studente**: chi si registra con l'email di uno studente vede solo la propria scheda, con voti e andamento. Il gestore può assegnare il ruolo anche a mano.
 - **Invito degli studenti**: il gestore crea l'account dello studente (dalla scheda o già quando aggiunge lo studente) e gli arriva un'email con un link valido 7 giorni; al primo accesso lo studente sceglie la sua password ed entra.
 - **Grafico dell'andamento** dei voti per ogni materia nella scheda dello studente (SVG generato dal server, animato).

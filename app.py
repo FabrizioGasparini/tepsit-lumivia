@@ -247,7 +247,8 @@ def login_post():
     stato = login_sbagliati.get(username.lower(), {"errori": 0, "bloccato_fino": 0})
     if time.time() < stato["bloccato_fino"]:
         minuti = int((stato["bloccato_fino"] - time.time()) // 60) + 1
-        return jsonify({"errore": f"Troppi tentativi sbagliati: riprova tra {minuti} minut{'o' if minuti == 1 else 'i'}."}), 429
+        return jsonify({"errore": f"Troppi tentativi sbagliati: riprova tra {minuti} minut{'o' if minuti == 1 else 'i'}.",
+                        "attesa": int(stato["bloccato_fino"] - time.time()) + 1}), 429
 
     utente = DB_tool.leggi_utente_per_username(username)
     if not utente or not check_password_hash(utente["password_hash"], password):
@@ -256,7 +257,7 @@ def login_post():
         if stato["errori"] >= TENTATIVI_LOGIN:
             stato = {"errori": 0, "bloccato_fino": time.time() + BLOCCO_LOGIN}
             login_sbagliati[username.lower()] = stato
-            return jsonify({"errore": "Troppi tentativi sbagliati: account bloccato per 5 minuti."}), 429
+            return jsonify({"errore": "Troppi tentativi sbagliati: account bloccato per 5 minuti.", "attesa": BLOCCO_LOGIN}), 429
         login_sbagliati[username.lower()] = stato
         rimasti = TENTATIVI_LOGIN - stato["errori"]
         return jsonify({"errore": f"Credenziali errate. {rimasti} tentativ{'o' if rimasti == 1 else 'i'} prima del blocco."}), 401
